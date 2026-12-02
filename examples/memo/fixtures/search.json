@@ -1,6 +1,75 @@
 {
-  "fixture": 1,
-  "description": "Lists a stored memo and offers a new one.",
-  "replies": { "storage": [{ "title": "Tea", "body": "Green tea" }] },
-  "steps": [{ "query": "tea", "expect": { "rows": [{ "title": "New memo" }, { "title": "Tea" }] } }]
+	"fixture": 1,
+	"description": "Lists a stored memo and offers a new one.",
+	"environment": {
+		"now": "2026-01-01T09:00:00Z",
+		"seed": 1,
+		"locale": "en-GB",
+		"timeZone": "UTC",
+		"theme": "dark",
+		"window": {
+			"width": 680,
+			"scale": 2
+		}
+	},
+	"replies": {
+		"storage": [
+			{
+				"body": "Green tea",
+				"title": "Tea"
+			}
+		]
+	},
+	"steps": [
+		{
+			"query": "tea",
+			"expect": {
+				"rows": [
+					{
+						"actions": [
+							{
+								"push": {
+									"state": {},
+									"view": "new_memo"
+								},
+								"title": "New memo"
+							}
+						],
+						"id": "#0",
+						"title": "New memo"
+					},
+					{
+						"actions": [
+							{
+								"copy": "Green tea",
+								"title": "Copy"
+							},
+							{
+								"push": {
+									"state": {
+										"id": "792bf596bcd2193d95e8c4ad1c4242ee"
+									},
+									"view": "show"
+								},
+								"title": "Open"
+							},
+							{
+								"run": {
+									"action": "remove",
+									"data": {
+										"id": "792bf596bcd2193d95e8c4ad1c4242ee"
+									}
+								},
+								"title": "Delete"
+							}
+						],
+						"id": "#1",
+						"subtitle": "Green tea",
+						"title": "Tea"
+					}
+				],
+				"selected": 0
+			}
+		}
+	]
 }

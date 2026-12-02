@@ -1,5 +1,36 @@
 {
-  "fixture": 1,
-  "description": "Counts the words in the query.",
-  "steps": [{ "query": "Hello World", "expect": { "rows": [{ "title": "2 words", "subtitle": "11 characters" }] } }]
+	"fixture": 1,
+	"description": "Counts the words in the query.",
+	"environment": {
+		"now": "2026-01-01T09:00:00Z",
+		"seed": 1,
+		"locale": "en-GB",
+		"timeZone": "UTC",
+		"theme": "dark",
+		"window": {
+			"width": 680,
+			"scale": 2
+		}
+	},
+	"steps": [
+		{
+			"query": "Hello World",
+			"expect": {
+				"rows": [
+					{
+						"actions": [
+							{
+								"copy": "2",
+								"title": "Copy"
+							}
+						],
+						"id": "#0",
+						"subtitle": "11 characters",
+						"title": "2 words"
+					}
+				],
+				"selected": 0
+			}
+		}
+	]
 }
