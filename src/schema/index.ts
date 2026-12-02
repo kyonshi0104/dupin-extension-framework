@@ -10,22 +10,28 @@ export interface FieldSpec<T extends FieldType = FieldType> {
 
 export type Schema = Readonly<Record<string, FieldSpec>>
 
-type TypeOf<T extends FieldType> = T extends 'string' ? string : T extends 'number' ? number : boolean
+export type TypeOf<T extends FieldType> = T extends 'string' ? string : T extends 'number' ? number : boolean
 
-type Present<F extends FieldSpec> = F extends { required: true } | { default: TypeOf<F['type']> } ? true : false
+type HasDefault<F> = F extends { default: infer D } ? ([D] extends [undefined] ? false : true) : false
+type IsRequired<F> = F extends { required: true } ? true : false
+type Present<F> = IsRequired<F> extends true ? true : HasDefault<F>
+type Mandatory<F> = IsRequired<F> extends true ? (HasDefault<F> extends true ? false : true) : false
 
-export type InferInput<S extends Schema> = {
-  [K in keyof S as Present<S[K]> extends true ? K : never]: TypeOf<S[K]['type']>
-} & {
-  [K in keyof S as Present<S[K]> extends true ? never : K]?: TypeOf<S[K]['type']>
-}
+type Flatten<T> = { [K in keyof T]: T[K] }
+
+/** What a handler receives: required fields and fields with a default are always present. */
+export type InferInput<S extends Schema> = Flatten<
+  { [K in keyof S as Present<S[K]> extends true ? K : never]: TypeOf<S[K]['type']> } & {
+    [K in keyof S as Present<S[K]> extends true ? never : K]?: TypeOf<S[K]['type']>
+  }
+>
 
 /** What callers pass: only `required` fields without a default are mandatory. */
-export type InferPayload<S extends Schema> = {
-  [K in keyof S as S[K] extends { required: true } ? (S[K] extends { default: unknown } ? never : K) : never]: TypeOf<S[K]['type']>
-} & {
-  [K in keyof S as S[K] extends { required: true } ? (S[K] extends { default: unknown } ? K : never) : K]?: TypeOf<S[K]['type']>
-}
+export type InferPayload<S extends Schema> = Flatten<
+  { [K in keyof S as Mandatory<S[K]> extends true ? K : never]: TypeOf<S[K]['type']> } & {
+    [K in keyof S as Mandatory<S[K]> extends true ? never : K]?: TypeOf<S[K]['type']>
+  }
+>
 
 export function parseInput<const S extends Schema>(schema: S, raw: unknown, id: string): InferInput<S> {
   const data = raw === null || raw === undefined ? {} : raw
