@@ -31,7 +31,7 @@ export const search = adapter.search
 ## Quick start
 
 ```sh
-bunx dupin-fw create my-extension
+bunx dupin-fw create my-extension --template basic   # or: command, memo
 cd my-extension && bun install
 bun test            # no Dupin needed
 bun run check       # bundle + validate package.json
@@ -55,12 +55,13 @@ bun run check       # bundle + validate package.json
 
 See [docs/api.md](docs/api.md), [docs/testing.md](docs/testing.md), [docs/migration.md](docs/migration.md),
 [docs/compatibility.md](docs/compatibility.md) and [docs/design.md](docs/design.md). Working references
-live in [`examples/`](examples): `word-count`, `qr`, `translator`, `memo`, `proc`.
+live in [`examples/`](examples): `word-count`, `qr`, `translator`, `memo`, `proc`. Four existing Dupin extensions were ported and verified against their original fixtures: see [docs/migration-report.md](docs/migration-report.md); measurements are in [docs/performance.md](docs/performance.md).
 
 ## Development
 
 ```sh
 bun install
 bun run typecheck && bun test
-bun run test:contract   # builds the examples and runs them through the real `dupin ext check/test`
+bun run test:contract   # builds examples and migrations and runs them through the real `dupin ext check/test`
+bun run docs:build      # static documentation site into site/
 ```

@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.0.0
+## 0.1.0
 
-First release.
+First (unreleased) version; nothing has been published to npm.
 
 - `defineExtension`, `createAdapter`, typed `defineAction` with runtime payload validation
 - Command system: tokenizer, parser (`valid`/`incomplete`/`invalid`), nested commands, suggestions

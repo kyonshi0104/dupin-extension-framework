@@ -91,7 +91,8 @@ function defineAction(options) {
     with(payload, extra = {}) {
       const data = parseInput(schema, payload, options.name);
       assertSize(data, DATA_LIMIT, options.name);
-      return { title: extra.title ?? options.title, run: options.name, data, ...extra };
+      const empty = Object.keys(schema).length === 0;
+      return { title: extra.title ?? options.title, run: options.name, ...empty ? {} : { data }, ...extra };
     },
     invoke(data, ctx, env) {
       return options.run({ input: parseInput(schema, data, options.name), ctx, ...env });

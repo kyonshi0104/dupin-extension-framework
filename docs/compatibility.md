@@ -2,7 +2,7 @@
 
 | Framework | Dupin | SDK apiVersion | Verified with |
 | --- | --- | --- | --- |
-| 1.0.x | 0.1.x | 5 | `dupin ext check` and `dupin ext test` on all examples (macOS) |
+| 0.1.x | 0.1.x | 5 | `dupin ext check` and `dupin ext test` on all examples (macOS) |
 
 The framework consumes only the documented SDK. SDK types are vendored in `vendor/dupin.d.ts`
 (`bun run sync-sdk` refreshes them). Dupin runs extensions on macOS only.

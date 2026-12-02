@@ -1,0 +1,59 @@
+{
+	"fixture": 1,
+	"description": "Counts words; a blank query answers nothing.",
+	"environment": {
+		"now": "2026-01-01T09:00:00Z",
+		"seed": 1,
+		"locale": "en-GB",
+		"timeZone": "UTC",
+		"theme": "dark",
+		"window": {
+			"width": 680,
+			"scale": 2
+		}
+	},
+	"steps": [
+		{
+			"query": "Hello big World",
+			"expect": {
+				"rows": [
+					{
+						"actions": [
+							{
+								"copy": "3",
+								"title": "Copy"
+							}
+						],
+						"id": "#0",
+						"title": "3 words"
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"query": "日本語 の テスト",
+			"expect": {
+				"rows": [
+					{
+						"actions": [
+							{
+								"copy": "3",
+								"title": "Copy"
+							}
+						],
+						"id": "#0",
+						"title": "3 words"
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"query": "   ",
+			"expect": {
+				"rows": []
+			}
+		}
+	]
+}

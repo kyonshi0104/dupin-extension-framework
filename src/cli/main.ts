@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { existsSync, watch } from 'node:fs'
+import { existsSync, readdirSync, watch } from 'node:fs'
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 import { buildExtension } from '../build/index.ts'
@@ -7,7 +7,8 @@ import { generateDocs, validateManifest, type Diagnostic } from '../manifest/ind
 
 const HELP = `dupin-fw <command> [dir]
 
-  create <dir>   scaffold a new extension package
+  create <dir> [--template basic|command|memo]
+                 scaffold a new extension package
   build  [dir]   bundle "source" into "dupin.main"
   check  [dir]   build, then validate package.json and the entry's exports
   dev    [dir]   rebuild on every change under src/
@@ -44,7 +45,30 @@ async function build(dir: string, minify = false) {
   return { pkg, result }
 }
 
-async function create(dir: string): Promise<number> {
+const templatesDir = join(import.meta.dir, '../../templates')
+
+interface TemplateInfo {
+  description: string
+  keyword: string
+  exports: string[]
+  dupin: Record<string, unknown>
+}
+
+async function templateInfo(name: string): Promise<TemplateInfo | undefined> {
+  const file = join(templatesDir, name, 'template.json')
+  return existsSync(file) ? (JSON.parse(await readFile(file, 'utf8')) as TemplateInfo) : undefined
+}
+
+async function templateNames(): Promise<string[]> {
+  return readdirSync(templatesDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name)
+}
+
+async function create(dir: string, templateName = 'basic'): Promise<number> {
+  const info = await templateInfo(templateName)
+  if (!info) {
+    console.error(`unknown template "${templateName}"; choose one of: ${(await templateNames()).join(', ')}`)
+    return 1
+  }
   const name = basename(resolve(dir)).toLowerCase().replace(/[^a-z0-9-]+/g, '-').slice(0, 64) || 'my-extension'
   if (existsSync(join(dir, 'package.json'))) {
     console.error(`${dir}/package.json already exists`)
@@ -52,8 +76,19 @@ async function create(dir: string): Promise<number> {
   }
   await mkdir(join(dir, 'src'), { recursive: true })
   await mkdir(join(dir, 'tests'), { recursive: true })
-  const write = (file: string, text: string) => writeFile(join(dir, file), text)
-  await write('package.json', JSON.stringify({
+  for (const file of ['src/extension.ts', 'tests/extension.test.ts']) {
+    const text = (await readFile(join(templatesDir, templateName, file), 'utf8')).replaceAll('__NAME__', name)
+    await writeFile(join(dir, file), text)
+  }
+  await writeFile(join(dir, 'src/main.ts'), `import * as host from 'dupin'
+import { createAdapter } from '@dupin/framework'
+import extension from './extension.ts'
+
+const adapter = createAdapter(extension, { host })
+
+${info.exports.map((e) => `export const ${e} = adapter.${e}`).join('\n')}
+`)
+  await writeFile(join(dir, 'package.json'), JSON.stringify({
     name,
     version: '0.1.0',
     type: 'module',
@@ -62,40 +97,14 @@ async function create(dir: string): Promise<number> {
     scripts: { build: 'dupin-fw build', check: 'dupin-fw check', test: 'bun test', typecheck: 'tsc --noEmit' },
     dependencies: { '@dupin/framework': 'latest' },
     devDependencies: { '@types/bun': 'latest', typescript: '^5.9.0' },
-    dupin: { title: name, keyword: name.slice(0, 8), main: 'dist/main.js', emptyQuery: true },
+    dupin: { title: name, keyword: info.keyword, main: 'dist/main.js', ...info.dupin },
   }, null, 2) + '\n')
-  await write('src/extension.ts', `import { defineExtension, row } from '@dupin/framework'
-
-export default defineExtension({
-  name: '${name}',
-  search({ query }) {
-    return [row({ title: query ? \`Hello, \${query}!\` : 'Type something', text: query })]
-  },
-})
-`)
-  await write('src/main.ts', `import * as host from 'dupin'
-import { createAdapter } from '@dupin/framework'
-import extension from './extension.ts'
-
-const adapter = createAdapter(extension, { host })
-
-export const search = adapter.search
-`)
-  await write('tests/extension.test.ts', `import { expect, test } from 'bun:test'
-import { createTestClient } from '@dupin/framework/testing'
-import extension from '../src/extension.ts'
-
-test('greets the query', async () => {
-  const client = createTestClient(extension)
-  expect((await client.search('Dupin'))[0]?.title).toBe('Hello, Dupin!')
-})
-`)
-  await write('tsconfig.json', JSON.stringify({
+  await writeFile(join(dir, 'tsconfig.json'), JSON.stringify({
     compilerOptions: { target: 'ES2023', lib: ['ES2023'], module: 'ESNext', moduleResolution: 'bundler', types: ['bun'], strict: true, verbatimModuleSyntax: true, erasableSyntaxOnly: true, allowImportingTsExtensions: true, noEmit: true, skipLibCheck: true },
     include: ['src', 'tests', 'dupin.d.ts'],
   }, null, 2) + '\n')
   await copyFile(vendorTypes, join(dir, 'dupin.d.ts'))
-  console.log(`created ${dir}\n  cd ${dir} && bun install && bun run build`)
+  console.log(`created ${dir} from the "${templateName}" template\n  cd ${dir} && bun install && bun run build`)
   return 0
 }
 
@@ -134,8 +143,10 @@ export async function main(argv: string[]): Promise<number> {
   const [command, arg] = argv
   const dir = resolve(arg ?? '.')
   switch (command) {
-    case 'create':
-      return arg ? create(arg) : (console.error(HELP), 1)
+    case 'create': {
+      const at = argv.indexOf('--template')
+      return arg && !arg.startsWith('-') ? create(arg, at >= 0 ? argv[at + 1] : undefined) : (console.error(HELP), 1)
+    }
     case 'build': {
       const { result } = await build(dir, true)
       print(result.diagnostics)

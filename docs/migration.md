@@ -12,3 +12,5 @@ The framework is additive: an extension may adopt it piece by piece, and `native
 8. Run `bunx dupin-fw check` and `dupin ext test`.
 
 To leave the framework, build once and commit the generated `dist/main.js` as your new `main.js`; it is plain SDK code.
+
+A worked set of four real ports, with measurements, is in [migration-report.md](migration-report.md).

@@ -60,7 +60,8 @@ export function defineAction<const S extends Schema = {}>(options: ActionOptions
     with(payload, extra = {}) {
       const data = parseInput(schema, payload, options.name)
       assertSize(data, DATA_LIMIT, options.name)
-      return { title: extra.title ?? options.title, run: options.name, data: data as Json, ...extra }
+      const empty = Object.keys(schema).length === 0
+      return { title: extra.title ?? options.title, run: options.name, ...(empty ? {} : { data: data as Json }), ...extra }
     },
     invoke(data, ctx, env) {
       return options.run({ input: parseInput(schema, data, options.name), ctx, ...env })

@@ -1,0 +1,12 @@
+{
+  "name": "word-count",
+  "version": "0.1.0",
+  "dupin": {
+    "title": "Word Count",
+    "keyword": "wc",
+    "main": "dist/main.js"
+  },
+  "type": "module",
+  "source": "src/main.ts",
+  "private": true
+}

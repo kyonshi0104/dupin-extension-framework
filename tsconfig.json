@@ -29,6 +29,7 @@
     "src",
     "tests",
     "vendor",
-    "examples"
+    "examples",
+    "migrations"
   ]
 }

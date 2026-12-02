@@ -1,0 +1,1 @@
+{ "description": "Free-text search with a single row", "keyword": "hello", "exports": ["search"], "dupin": { "emptyQuery": true } }

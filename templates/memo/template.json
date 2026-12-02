@@ -1,0 +1,1 @@
+{ "description": "Storage, a form, a detail view and a typed action", "keyword": "memo", "exports": ["search", "actions", "views"], "dupin": { "emptyQuery": true, "capabilities": { "storage": { "quotaBytes": 1048576 } } } }

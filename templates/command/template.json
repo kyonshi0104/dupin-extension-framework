@@ -1,0 +1,1 @@
+{ "description": "Commands with typed arguments, subcommands and suggestions", "keyword": "cmd", "exports": ["search"], "dupin": { "emptyQuery": true } }

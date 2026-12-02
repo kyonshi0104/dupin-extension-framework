@@ -1,12 +1,15 @@
 {
   "name": "@dupin/framework",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Declarative, type-safe framework for Dupin extensions",
   "type": "module",
   "license": "MIT",
   "files": [
-    "dist",
-    "vendor/dupin.d.ts"
+    "src",
+    "templates",
+    "vendor/dupin.d.ts",
+    "README.md",
+    "LICENSE"
   ],
   "exports": {
     ".": "./src/index.ts",
@@ -21,7 +24,10 @@
     "sync-sdk": "bun scripts/sync-sdk.ts",
     "build:examples": "for d in examples/*/; do bun src/cli/main.ts build $d; done",
     "check:examples": "for d in examples/*/; do bun src/cli/main.ts check $d; done",
-    "test:contract": "bun test tests/contract"
+    "test:contract": "bun test tests/contract",
+    "docs:build": "bun scripts/build-docs.ts",
+    "bench": "bun scripts/bench.ts",
+    "loc": "bun scripts/loc.ts"
   },
   "devDependencies": {
     "@types/bun": "latest",
