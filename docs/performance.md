@@ -24,12 +24,15 @@ difference; the 60-run table above is the earlier, coarser measurement):
 | median | 25.55 ms | 26.44 ms | **+0.88 ms** (+0.65 to +1.19) |
 | p95 | 33.70 ms | 37.24 ms | +3.55 ms (−6.57 to +9.69) |
 
-The cost on the cold, per-call path is about **0.9 ms at the median**, which is inside the spec's +1 ms budget only
+The cost on the cold, per-call path is about **0.9 ms at the median**, which is inside the original +1 ms budget only
 barely and only at the median. **The p95 target is not demonstrated:** tail latency on this machine varies by several
 milliseconds between runs, so the p95 difference has a confidence interval roughly ±8 ms wide and neither confirms nor
 rules out +1 ms. The overhead is the compile and evaluation of the bundled framework code, which is why the bundle only
 contains what the extension uses (commands, for instance, are bundled only by extensions that define a command). The peak
-RSS is of the `dupin ext run` process, not of Dupin's long-lived extension host.
+RSS above is of the `dupin ext run` process.
+
+**Extension host memory** (sampled with `ps` while `dupin ext run` executed, 40 runs each; the `--extension-host` process was
+seen in every run): raw SDK word-count 105.3 MiB median, framework word-count 106.8 MiB, so about **+1.5 MiB**.
 
 ## In-process (Bun, warm)
 

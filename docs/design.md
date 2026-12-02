@@ -9,12 +9,12 @@ Constraints taken from the Dupin runtime (apiVersion 5) that shape the framework
 - Capabilities are declared statically in `package.json`; the framework does not grant or infer them.
 - Bundles must be a single ESM file with only `dupin` external and no Node built-ins. `bun build --target=browser --format=esm --external dupin` is verified to keep named exports.
 
-## Decisions on the spec's open questions
+## Decisions on the open design questions
 
 - **Schema**: a small built-in schema (`string`/`number`/`boolean`, `required`, `default`) instead of Standard Schema. Payloads are 4 KiB JSON, so a validator library would cost more bytes than the whole framework. Revisit if users need richer types.
 - **Query parser**: custom, about 150 lines; Gunshi/Commander parsers have no notion of unfinished input.
 - **Distribution**: an independent package; `dupin-fw` complements `dupin ext` (it uses Bun to bundle, `dupin ext build` uses Rolldown; both emit the same single-ESM shape).
 - **Action IDs**: the action name is the ID and must be unique per extension; duplicates throw `DUPLICATE_ACTION` at adapter creation.
-- **Context**: `logger` and `signal` from spec section 9 are not exposed because the runtime offers neither. `sdk` is the explicit `host` module.
+- **Context**: `logger` and `signal` from the original design notes (section 9) are not exposed because the runtime offers neither. `sdk` is the explicit `host` module.
 - **Plugin context** is typed in `search` only; commands, actions and views receive the merged fields at runtime.
 - **Bundle size**: the whole public runtime API minifies to under 30 KiB (enforced in `tests/unit/tooling.test.ts`).
