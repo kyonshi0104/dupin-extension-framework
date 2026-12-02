@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { createAdapter, defineAction, defineExtension, FrameworkError, row, toast } from '../../src/index.ts'
+import { createAdapter, defineAction, defineExtension, row, toast } from '../../src/index.ts'
 
 const ctx = { query: '', state: null, preferences: {} }
 
@@ -28,8 +28,8 @@ test('adapter round trip validates payloads', async () => {
   const rows = (await adapter.search!('hello', { limit: 10 })) as { actions: { data: unknown }[] }[]
   const data = rows[0]!.actions[0]!.data
   expect(await adapter.actions!.save!(data as never, ctx)).toEqual({ type: 'toast', text: 'saved hello false' })
-  expect(() => adapter.actions!.save!({ text: 1 } as never, ctx)).toThrow(FrameworkError)
-  expect(() => adapter.actions!.save!(null, ctx)).toThrow(/MISSING_ARGUMENT/)
+  expect(await adapter.actions!.save!({ text: 1 } as never, ctx)).toMatchObject({ type: 'toast', text: expect.stringContaining('must be string') })
+  expect(await adapter.actions!.save!(null, ctx)).toMatchObject({ type: 'toast', text: expect.stringContaining('required') })
 })
 
 test('duplicate action names are rejected', () => {
