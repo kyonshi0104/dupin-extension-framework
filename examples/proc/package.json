@@ -3,15 +3,31 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "source": "src/main.ts",
+  "source": "src/extension.ts",
   "dupin": {
     "title": "Processes",
     "keyword": "proc",
     "main": "dist/main.js",
     "capabilities": {
       "exec": {
-        "processes": { "program": "/bin/ps", "args": ["-axww", "-o", "pid=,%cpu=,rss=,comm="], "output": true, "outputBytes": 1048576, "background": true },
-        "terminate": { "program": "/bin/kill", "args": ["-TERM", "{pid}"] }
+        "processes": {
+          "program": "/bin/ps",
+          "args": [
+            "-axww",
+            "-o",
+            "pid=,%cpu=,rss=,comm="
+          ],
+          "output": true,
+          "outputBytes": 1048576,
+          "background": true
+        },
+        "terminate": {
+          "program": "/bin/kill",
+          "args": [
+            "-TERM",
+            "{pid}"
+          ]
+        }
       }
     }
   }

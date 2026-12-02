@@ -18,15 +18,10 @@ export default defineExtension({
 })
 ```
 
-```ts
-// src/main.ts — the only file that touches the `dupin` module
-import * as host from 'dupin'
-import { createAdapter } from '@dupin/framework'
-import extension from './extension.ts'
-
-const adapter = createAdapter(extension, { host })
-export const search = adapter.search
-```
+`package.json` points `"source"` at `src/extension.ts`; `dupin-fw build` generates the entry module that Dupin loads
+(`createAdapter` plus exactly the exports your extension provides: `search`, `items`, `actions`, `views`…), so there is no
+boilerplate file. To write the entry yourself, set `"source"` to your own file and call `createAdapter(extension, { host })`
+with `import * as host from 'dupin'`.
 
 ## Quick start
 
@@ -37,7 +32,7 @@ bun test            # no Dupin needed
 bun run check       # bundle + validate package.json
 ```
 
-`dupin-fw` commands: `create`, `build`, `check`, `dev`, `types`, `test`. The bundle is one ESM file
+`dupin-fw` commands: `create`, `build`, `check`, `dev`, `types`, `test`, `docs`. The bundle is minified, one ESM file
 (`dist/main.js`) — commit it, Dupin installs from Git without building.
 
 ## What you get

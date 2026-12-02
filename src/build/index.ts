@@ -1,10 +1,14 @@
-import { mkdir, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
+import { createAdapter } from '../adapter/index.ts'
+import type { ExtensionDefinition } from '../core/extension.ts'
 import type { Diagnostic } from '../manifest/index.ts'
 
 export interface BuildOptions {
-  /** Entry module that exports the adapter's named exports. */
-  readonly entry: string
+  /** Entry module that exports the adapter's named exports. Omit when `extension` is given. */
+  readonly entry?: string
+  /** An extension module (default export from `defineExtension`): the entry is generated for it. */
+  readonly extension?: string
   readonly outfile: string
   readonly minify?: boolean
   readonly sourcemap?: boolean
@@ -25,6 +29,35 @@ const NODE_BUILTIN = /^(node:|fs$|path$|os$|child_process$|crypto$|buffer$|strea
  * built-ins and unresolved imports fail the build, and the output is deterministic.
  */
 export async function buildExtension(options: BuildOptions): Promise<BuildResult> {
+  if (options.extension === undefined) return bundle(options, options.entry!)
+  const dir = dirname(options.extension)
+  const entry = join(dir, `.dupin-entry-${process.pid}.ts`)
+  try {
+    await writeFile(entry, await entrySource(options.extension))
+    return await bundle(options, entry)
+  } finally {
+    await rm(entry, { force: true })
+  }
+}
+
+/** The entry module for an extension: `createAdapter` plus exactly the exports the adapter provides. */
+export async function entrySource(extensionPath: string): Promise<string> {
+  const mod = (await import(resolve(extensionPath))) as { default?: ExtensionDefinition<any, any, any> }
+  if (!mod.default || typeof mod.default !== 'object') {
+    throw new Error(`${extensionPath} must export a defineExtension() result as its default export`)
+  }
+  const names = Object.keys(createAdapter(mod.default))
+  return `import * as host from 'dupin'
+import { createAdapter } from '@dupin/framework'
+import extension from ${JSON.stringify(resolve(extensionPath))}
+
+const adapter = createAdapter(extension, { host })
+
+${names.map((n) => `export const ${n} = adapter.${n}`).join('\n')}
+`
+}
+
+async function bundle(options: BuildOptions, entryPath: string): Promise<BuildResult> {
   const diagnostics: Diagnostic[] = []
   const fail = (code: string, message: string, hint?: string) =>
     diagnostics.push({ severity: 'error', code, message, ...(hint && { hint }) })
@@ -43,7 +76,7 @@ export async function buildExtension(options: BuildOptions): Promise<BuildResult
         },
       },
     ],
-    entrypoints: [options.entry],
+    entrypoints: [entryPath],
     target: 'browser',
     format: 'esm',
     external: ['dupin'],

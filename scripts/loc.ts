@@ -38,12 +38,12 @@ function chars(text: string): number {
 const sumChars = (dir: string, files: string[]) => files.reduce((t, f) => t + chars(readFileSync(join(dir, f), 'utf8')), 0)
 const sum = (dir: string, files: string[]) => files.reduce((t, f) => t + count(readFileSync(join(dir, f), 'utf8')), 0)
 const rows = pairs.map(([name, original, files]) => {
-  const migrated = readdirSync(join('migrations', name, 'src')).filter((f) => f !== 'main.ts')
+  const migrated = readdirSync(join('migrations', name, 'src'))
   const before = sum(join(upstream, 'examples/extensions', original), files)
   const after = sum(join('migrations', name, 'src'), migrated)
-  const main = count(readFileSync(join('migrations', name, 'src/main.ts'), 'utf8'))
+  const main = 0
   const charsBefore = sumChars(join(upstream, 'examples/extensions', original), files)
-  const charsAfter = sumChars(join('migrations', name, 'src'), [...migrated, 'main.ts'])
+  const charsAfter = sumChars(join('migrations', name, 'src'), migrated)
   return { name, before, after, main, total: after + main, charsBefore, charsAfter }
 })
 console.log('| Extension | Raw SDK (lines) | Framework: logic | Framework: entry | Lines | Characters |')

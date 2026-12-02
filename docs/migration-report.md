@@ -18,15 +18,14 @@ toasts, storage) are checked by Dupin itself, not by this repository.
 
 | Extension | Raw SDK (lines) | Framework: logic | Framework: entry | Lines | Characters |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| word-count | 8 | 9 | 5 | +75% | 119% |
-| notes | 133 | 140 | 7 | +11% | 18% |
-| port | 119 | 90 | 6 | -19% | -1% |
-| proc | 250 | 176 | 7 | -27% | -5% |
+| word-count | 8 | 9 | 0 | +13% | 23% |
+| notes | 133 | 140 | 0 | +5% | 11% |
+| port | 119 | 90 | 0 | -24% | -7% |
+| proc | 250 | 176 | 0 | -30% | -8% |
 
-Lines are non-blank, non-comment source lines of the extension (the migrated entry file is shown separately and included
-in the change). Characters are counted after dropping comments and collapsing whitespace, so formatting style does not matter.
+Lines are non-blank, non-comment source lines of the extension. The migrated packages have no entry file: `dupin-fw build` generates it. Characters are counted after dropping comments and collapsing whitespace, so formatting style does not matter.
 
-**The spec's goal of a 30% reduction was not met on these extensions.** They are logic-heavy (parsers, process rules,
+**The spec's goal of a 30% reduction was not met.** Only `proc` reaches it by lines (and by 8% in characters); the others are smaller or larger by a few percent to 23%. They are logic-heavy (parsers, process rules,
 form handling), which the framework does not replace; for tiny extensions the entry file and the
 `createAdapter` call add code. What the ports gained instead:
 
@@ -38,6 +37,7 @@ form handling), which the framework does not replace; for tiny extensions the en
 ## Framework changes found by migrating
 
 - `action.with()` omits `data` for actions without input, as hand-written rows do (the `proc` fixtures caught `data: {}`).
+- The generated entry removed the hand-written `main.ts` (5-7 lines each), and command code is bundled only by extensions that use commands.
 - Dupin's runtime has no `TextEncoder` (found earlier, by loading an example in Dupin).
 
 ## Not migrated

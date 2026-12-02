@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "source": "src/main.ts",
+  "source": "src/extension.ts",
   "dupin": {
     "title": "QR Code",
     "keyword": "qr",

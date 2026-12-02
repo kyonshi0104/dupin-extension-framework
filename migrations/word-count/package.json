@@ -7,6 +7,6 @@
     "main": "dist/main.js"
   },
   "type": "module",
-  "source": "src/main.ts",
+  "source": "src/extension.ts",
   "private": true
 }

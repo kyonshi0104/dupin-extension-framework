@@ -37,11 +37,12 @@ function print(diagnostics: readonly Diagnostic[]): void {
   }
 }
 
-async function build(dir: string, minify = false) {
+async function build(dir: string, minify = true) {
   const pkg = await readPackage(dir)
-  const source = pkg.source ?? 'src/main.ts'
+  const source = join(dir, pkg.source ?? 'src/extension.ts')
   const outfile = join(dir, pkg.dupin?.main ?? 'dist/main.js')
-  const result = await buildExtension({ entry: join(dir, source), outfile, minify })
+  const isExtension = /(^|\/)extension\.(ts|mts|js|mjs)$/.test(source)
+  const result = await buildExtension({ ...(isExtension ? { extension: source } : { entry: source }), outfile, minify })
   return { pkg, result }
 }
 
@@ -50,7 +51,6 @@ const templatesDir = join(import.meta.dir, '../../templates')
 interface TemplateInfo {
   description: string
   keyword: string
-  exports: string[]
   dupin: Record<string, unknown>
 }
 
@@ -80,20 +80,12 @@ async function create(dir: string, templateName = 'basic'): Promise<number> {
     const text = (await readFile(join(templatesDir, templateName, file), 'utf8')).replaceAll('__NAME__', name)
     await writeFile(join(dir, file), text)
   }
-  await writeFile(join(dir, 'src/main.ts'), `import * as host from 'dupin'
-import { createAdapter } from '@dupin/framework'
-import extension from './extension.ts'
-
-const adapter = createAdapter(extension, { host })
-
-${info.exports.map((e) => `export const ${e} = adapter.${e}`).join('\n')}
-`)
   await writeFile(join(dir, 'package.json'), JSON.stringify({
     name,
     version: '0.1.0',
     type: 'module',
     keywords: ['dupin-extension'],
-    source: 'src/main.ts',
+    source: 'src/extension.ts',
     scripts: { build: 'dupin-fw build', check: 'dupin-fw check', test: 'bun test', typecheck: 'tsc --noEmit' },
     dependencies: { '@dupin/framework': 'latest' },
     devDependencies: { '@types/bun': 'latest', typescript: '^5.9.0' },

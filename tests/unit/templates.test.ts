@@ -19,9 +19,11 @@ for (const template of templates) {
     const pkg = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8'))
     expect(pkg.name).toBe(`my-${template}`)
     expect(validateManifest(pkg, { exists: () => true }).filter((d) => d.severity === 'error')).toEqual([])
-    for (const file of ['src/extension.ts', 'src/main.ts', 'tests/extension.test.ts', 'tsconfig.json', 'dupin.d.ts']) {
+    for (const file of ['src/extension.ts', 'tests/extension.test.ts', 'tsconfig.json', 'dupin.d.ts']) {
       expect(existsSync(join(dir, file))).toBe(true)
     }
+    expect(existsSync(join(dir, 'src/main.ts'))).toBe(false)
+    expect(pkg.source).toBe('src/extension.ts')
     expect(await readFile(join(dir, 'src/extension.ts'), 'utf8')).not.toContain('__NAME__')
   })
 }

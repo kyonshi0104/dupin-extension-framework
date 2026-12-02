@@ -2,12 +2,12 @@
 
 The framework is additive: an extension may adopt it piece by piece, and `native` keeps raw exports working.
 
-1. Keep your `package.json` manifest as is. Add `"source": "src/main.ts"` and point `dupin.main` at `dist/main.js`.
+1. Keep your `package.json` manifest as is. Add `"source": "src/extension.ts"` and point `dupin.main` at `dist/main.js`.
 2. Move `search(query, ctx)` into `defineExtension({ search({ query, limit }) {} })`.
 3. Replace stringly-typed `run: 'name', data: {…}` rows with `defineAction` + `.with()`; drop the entries of your `actions` export.
 4. Replace `push: { view, state }` + `views` entries with `defineView` / `defineForm`.
 5. Reading `ctx.preferences` by hand → `definePreferences` and `prefs`.
-6. Entry file: `createAdapter(extension, { host })` and export `search`, `actions`, `views`, `items`.
+6. Entry: set `"source": "src/extension.ts"` and `dupin-fw build` generates the exports; or keep your own entry that calls `createAdapter(extension, { host })`.
 7. Anything not yet covered (events, filters): pass it through `native: { events, filters }`.
 8. Run `bunx dupin-fw check` and `dupin ext test`.
 

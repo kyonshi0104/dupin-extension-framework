@@ -17,5 +17,5 @@
     },
     "main": "dist/main.js"
   },
-  "source": "src/main.ts"
+  "source": "src/extension.ts"
 }

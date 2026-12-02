@@ -3,12 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "source": "src/main.ts",
+  "source": "src/extension.ts",
   "dupin": {
     "title": "Memo",
     "keyword": "memo",
     "main": "dist/main.js",
     "emptyQuery": true,
-    "capabilities": { "storage": { "quotaBytes": 1048576 } }
+    "capabilities": {
+      "storage": {
+        "quotaBytes": 1048576
+      }
+    }
   }
 }

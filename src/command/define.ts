@@ -2,7 +2,9 @@ import type { Item, SearchContext, SearchResult, Preferences } from 'dupin'
 import type { DupinSDK } from '../core/context.ts'
 import { FrameworkError } from '../core/errors.ts'
 import type { InferInput } from '../schema/index.ts'
-import type { ArgSchema } from './parser.ts'
+import { parseArgs, type ArgSchema } from './parser.ts'
+import { route } from './router.ts'
+import { tokenize } from './tokenizer.ts'
 
 export interface CommandSearchArgs<V> extends SearchContext {
   readonly values: V
@@ -30,8 +32,12 @@ export interface CommandOptions<S extends ArgSchema> {
   readonly suggest?: (args: CommandSuggestArgs<InferInput<S>>) => Rows | Promise<Rows>
 }
 
+/** The parsing pipeline, carried by every command so only extensions that use commands bundle it. */
+export const commandRuntime = { tokenize, route, parseArgs }
+
 export interface CommandDef<S extends ArgSchema = ArgSchema> extends CommandOptions<S> {
   readonly args: S
+  readonly runtime: typeof commandRuntime
 }
 
 const NAME = /^[^\s"'\\-][^\s"'\\]*$/u
@@ -59,5 +65,5 @@ export function defineCommand<const S extends ArgSchema = {}>(options: CommandOp
     }
     shorts.add(spec.short)
   }
-  return { ...options, args: (options.args ?? {}) as S }
+  return { ...options, args: (options.args ?? {}) as S, runtime: commandRuntime }
 }

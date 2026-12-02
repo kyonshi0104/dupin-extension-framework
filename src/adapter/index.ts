@@ -1,10 +1,7 @@
 import type { ActionContext, ActionEffect, Actions, Events, Filters, Item, Items, Preferences, Search, SearchContext, SearchResult, View, ViewContext, Views } from 'dupin'
 import type { ActionDef } from '../action/define.ts'
 import { collectActions, type Registered } from '../action/registry.ts'
-import { parseArgs } from '../command/parser.ts'
-import { route } from '../command/router.ts'
 import type { CommandDef } from '../command/define.ts'
-import { tokenize } from '../command/tokenizer.ts'
 import type { DupinSDK } from '../core/context.ts'
 import { FrameworkError } from '../core/errors.ts'
 import type { ExtensionDefinition, Rows } from '../core/extension.ts'
@@ -92,6 +89,7 @@ export function createAdapter(extension: ExtensionDefinition<any, any, any>, opt
     if (!commands.length) return extension.search ? free() : []
 
     const rawPrefs = ((ctx as { preferences?: Preferences }).preferences ?? {}) as Preferences
+    const { tokenize, route, parseArgs } = commands[0]!.runtime
     const tokenized = tokenize(rawQuery)
     const r = route(commands, tokenized)
     switch (r.kind) {

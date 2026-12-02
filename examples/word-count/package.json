@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "source": "src/main.ts",
-  "dupin": { "title": "Word Count", "keyword": "wc", "main": "dist/main.js" }
+  "source": "src/extension.ts",
+  "dupin": {
+    "title": "Word Count",
+    "keyword": "wc",
+    "main": "dist/main.js"
+  }
 }

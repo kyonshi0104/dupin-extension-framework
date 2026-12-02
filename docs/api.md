@@ -15,7 +15,7 @@ defineExtension({
 is what Dupin passed. With `commands`, `search` runs when no command matches (hybrid mode); without it the
 extension is command-only; without `commands` it is free text.
 
-`createAdapter(extension, { host })` returns `{ search?, items?, actions?, views?, events?, filters? }` — export
+`dupin-fw build` calls `createAdapter` for you. Written by hand, `createAdapter(extension, { host })` returns `{ search?, items?, actions?, views?, events?, filters? }` — export
 them by name from the entry module. `host` is `import * as host from 'dupin'`; it becomes `sdk` in handlers.
 `native` merges raw SDK exports (`items`, `events`, `filters`, `views`, `actions`) over the generated ones.
 
