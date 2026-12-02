@@ -10,33 +10,33 @@ export default defineConfig({
   ignoreDeadLinks: [/^\.\.?\//, /^\/?(examples|migrations)\//],
   themeConfig: {
     nav: [
-      { text: 'Quick start', link: '/quick-start' },
+      { text: 'Quick Start', link: '/quick-start' },
       { text: 'Guide', link: '/concepts' },
       { text: 'API', link: '/api' },
       { text: 'GitHub', link: 'https://github.com/tanahiro2010/dupin-extension-framework' },
     ],
     sidebar: [
       {
-        text: 'Start',
+        text: 'Getting Started',
         items: [
-          { text: 'Quick start', link: '/quick-start' },
+          { text: 'Quick Start', link: '/quick-start' },
           { text: 'Concepts', link: '/concepts' },
         ],
       },
       {
-        text: 'Building an extension',
+        text: 'Guide',
         items: [
           { text: 'Actions', link: '/actions' },
           { text: 'Commands', link: '/commands' },
-          { text: 'Views and forms', link: '/views-and-forms' },
-          { text: 'Preferences, storage, catalog', link: '/preferences-storage-catalog' },
-          { text: 'Middleware and plugins', link: '/middleware-and-plugins' },
+          { text: 'Views and Forms', link: '/views-and-forms' },
+          { text: 'Preferences, Storage, and Catalog', link: '/preferences-storage-catalog' },
+          { text: 'Middleware and Plugins', link: '/middleware-and-plugins' },
         ],
       },
       {
         text: 'Tooling',
         items: [
-          { text: 'Manifest and build', link: '/manifest-and-build' },
+          { text: 'Manifest and Build', link: '/manifest-and-build' },
           { text: 'CLI', link: '/cli' },
           { text: 'Testing', link: '/testing' },
           { text: 'Migration', link: '/migration' },
@@ -45,17 +45,18 @@ export default defineConfig({
       {
         text: 'Reference',
         items: [
-          { text: 'API', link: '/api' },
+          { text: 'API Reference', link: '/api' },
           { text: 'Compatibility', link: '/compatibility' },
-          { text: 'Design notes', link: '/design' },
+          { text: 'Design Notes', link: '/design' },
         ],
       },
       {
-        text: 'Evidence',
+        text: 'Benchmarks & Reports',
+        collapsed: true,
         items: [
-          { text: 'Migration report', link: '/migration-report' },
+          { text: 'Migration Report', link: '/migration-report' },
           { text: 'Performance', link: '/performance' },
-          { text: 'Numeric targets', link: '/targets' },
+          { text: 'Numeric Targets', link: '/targets' },
         ],
       },
     ],

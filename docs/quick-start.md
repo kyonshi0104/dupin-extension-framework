@@ -1,14 +1,17 @@
-# Quick start
+# Quick Start
 
-This page takes you from nothing to an extension running in Dupin in about ten minutes. You need
-[Bun](https://bun.sh) 1.3 or newer and Dupin installed on macOS (extensions only run on macOS).
+This guide walks you through creating, testing, building, and running a Dupin extension with `@dupin/framework`.
+
+## Prerequisites
+
+- [Bun](https://bun.sh) 1.3 or newer
+- Dupin installed on macOS (Dupin runs extensions on macOS only; unit tests and builds work on any OS)
 
 ::: warning Not on npm yet
-`@dupin/framework` has not been published. Until it is, run the CLI from a clone of the repository; the project it
-scaffolds then depends on that clone through a `file:` dependency. Once the package is published, the same commands will work through `bunx`.
+`@dupin/framework` is not published to npm yet. Run the CLI from a clone of the repository; the generated project links to that clone via a `file:` dependency. Once published, the same commands will work with `bunx`.
 :::
 
-## 1. Get the framework
+## 1. Clone the repository
 
 ```sh
 git clone https://github.com/tanahiro2010/dupin-extension-framework
@@ -24,28 +27,28 @@ cd ../my-extension
 bun install
 ```
 
-Pick the template that is closest to what you want to build:
+Choose the template closest to what you are building:
 
-| Template | You get | Good for |
+| Template | Includes | Good for |
 | --- | --- | --- |
-| `basic` | One free-text `search` that answers with a row | Calculators, converters, lookups |
-| `command` | A `shout` command with typed arguments, a short option and a suggestion for unfinished input | Anything driven by `command arg --option` |
-| `memo` | Storage, a form, a detail view and a typed action | Anything that keeps data and has pages |
+| `basic` | A free-text `search` handler returning a row | Calculators, converters, simple lookups |
+| `command` | A `shout` command with typed arguments, a short option, and `suggest` for incomplete input | Command-style interfaces (`command arg --option`) |
+| `memo` | Storage, a form, a detail view, and a typed delete action | Extensions that persist data and open pages |
 
-The scaffold contains:
+The generated project has the following structure:
 
 ```text
 my-extension/
-├── package.json        # name, the "dupin" manifest, scripts, "source": "src/extension.ts"
-├── src/extension.ts    # your extension
-├── tests/extension.test.ts
+├── package.json            # package metadata, "dupin" manifest, scripts, "source": "src/extension.ts"
+├── src/extension.ts        # your extension definition
+├── tests/extension.test.ts # unit tests using createTestClient
 ├── tsconfig.json
-└── dupin.d.ts          # the Dupin SDK types
+└── dupin.d.ts              # vendored Dupin SDK types (apiVersion 5)
 ```
 
-There is no entry file to write. `dupin-fw build` generates the module Dupin loads from `src/extension.ts`.
+You do not need to write an entry file. `dupin-fw build` generates the module Dupin loads from `src/extension.ts`.
 
-## 3. Read the extension
+## 3. Inspect the extension
 
 ```ts
 // src/extension.ts
@@ -59,11 +62,9 @@ export default defineExtension({
 })
 ```
 
-`search` receives the trimmed `query` (and `rawQuery`, `limit`, `prefs`, `storage`, `sdk`) and returns rows.
-`row()` checks the limits Dupin would reject a whole answer for, such as a title over 512 bytes or containing a newline.
-`text` is what Enter copies.
+`search` receives the trimmed `query` (along with `rawQuery`, `limit`, `prefs`, `storage`, and `sdk`) and returns rows. `row()` validates Dupin's limits early (such as a single-line title of at most 512 bytes), and `text` sets what pressing Enter copies to the clipboard.
 
-## 4. Test it without Dupin
+## 4. Run unit tests
 
 ```ts
 // tests/extension.test.ts
@@ -77,82 +78,79 @@ test('greets the query', async () => {
 })
 ```
 
+Run the tests and type checker:
+
 ```sh
 bun test
 bun run typecheck
 ```
 
-`createTestClient` runs your extension against an in-memory stand-in for the `dupin` module, so searches, actions, views and
-forms can be tested without launching anything. See [Testing](testing.md).
+`createTestClient` runs your extension against an in-memory mock of the `dupin` module, so you can test searches, actions, views, and forms without launching Dupin. See [Testing](testing.md) for details.
 
-## 5. Build and check
+## 5. Build and validate
 
 ```sh
-bun run build   # dupin-fw build: writes dist/main.js (minified, one ES module)
-bun run check   # builds, then validates package.json and the entry's exports
+bun run build   # runs dupin-fw build -> writes dist/main.js (single minified ES module)
+bun run check   # builds, then validates package.json and the bundle's exports
 ```
 
-`check` reports problems before Dupin does: a bad `name` or `keyword`, a missing capability, preferences that differ
-from `definePreferences`, or a Node built-in that slipped into the bundle. See [Manifest and build](manifest-and-build.md).
+`bun run check` catches common issues before Dupin loads the bundle: invalid `name` or `keyword` values, undeclared capabilities, `preferences` that drift from `definePreferences`, or Node built-in imports that slipped into the bundle. See [Manifest and Build](manifest-and-build.md).
 
 ## 6. Run it in Dupin
 
-Dupin loads `dupin.main` from `package.json`, which the scaffold points at `dist/main.js`. With the Dupin CLI:
+Dupin loads the file specified by `dupin.main` in `package.json` (`dist/main.js` by default). Verify and run the built bundle with the Dupin CLI:
 
 ```sh
-dupin ext check .       # Dupin loads the bundle in its own sandboxed host
-dupin ext run . --query "Dupin"
-dupin ext dev .         # keeps a live copy in the launcher and reloads on change
+dupin ext check .                 # loads the bundle in Dupin's sandboxed host
+dupin ext run . --query "Dupin"   # runs a single query from the terminal
+dupin ext install .               # installs a copy into Dupin's extensions folder
 ```
 
-Open the launcher and type the keyword from your manifest (the `basic` template uses `hello`), a space, then a query.
-While you work, `bunx dupin-fw dev` (or `bun src/cli/main.ts dev .` from the clone) rebuilds `dist/main.js` on every change under `src/`.
+Open the Dupin launcher and type the keyword from your manifest (`hello` for the `basic` template), followed by a space and a query.
 
-::: tip Commit `dist/`
-Dupin installs extensions from Git without running a build, so `dist/main.js` must be committed.
+While iterating, run `bunx dupin-fw dev` (or `bun src/cli/main.ts dev .` from the framework clone) to rebuild `dist/main.js` whenever files under `src/` change, then re-run `dupin ext install .` to update the installed copy. Do not use `dupin ext dev` for framework packages; see [CLI](cli.md#why-dupin-ext-build-and-dupin-ext-dev-are-the-wrong-tools-here) for why.
+
+::: tip Commit `dist/main.js`
+Dupin installs extensions directly from Git without running a build step, so commit `dist/main.js` to your repository.
 :::
 
-## 7. Grow it
+## 7. Next steps
 
-Each step below is independent. Follow the link for the full specification.
+Each feature below can be added independently:
 
-**Add a typed action** — a row can run code when chosen, and the payload is checked at compile time and again at run time:
+- **Typed actions** — Run code when the user selects a row action, with compile-time and runtime payload validation:
 
-```ts
-import { defineAction, defineExtension, row, toast } from '@dupin/framework'
+  ```ts
+  import { defineAction, defineExtension, row, toast } from '@dupin/framework'
 
-const copyTwice = defineAction({
-  name: 'copy_twice',
-  title: 'Copy twice',
-  input: { text: { type: 'string', required: true } },
-  run: ({ input }) => toast(`${input.text} ${input.text}`),
-})
+  const copyTwice = defineAction({
+    name: 'copy_twice',
+    title: 'Copy twice',
+    input: { text: { type: 'string', required: true } },
+    run: ({ input }) => toast(`${input.text} ${input.text}`),
+  })
 
-export default defineExtension({
-  name: 'my-extension',
-  actions: [copyTwice],
-  search: ({ query }) => [row({ title: query, actions: [copyTwice.with({ text: query })] })],
-})
-```
+  export default defineExtension({
+    name: 'my-extension',
+    actions: [copyTwice],
+    search: ({ query }) => [row({ title: query, actions: [copyTwice.with({ text: query })] })],
+  })
+  ```
 
-See [Actions](actions.md).
+  See [Actions](actions.md).
 
-**Turn it into commands** — `translate Hello --lang fr` with typed `values`, subcommands and help while typing: [Commands](commands.md).
+- **Commands** — Parse positional arguments, flags, subcommands, and incomplete input: [Commands](commands.md).
+- **Views and forms** — Open detail views, list pages, and typed forms: [Views and Forms](views-and-forms.md).
+- **Preferences, storage, and catalog** — Declare user settings, typed key-value storage, and native-matched catalogs: [Preferences, Storage, and Catalog](preferences-storage-catalog.md).
+- **Middleware and plugins** — Share cross-cutting logic across handlers: [Middleware and Plugins](middleware-and-plugins.md).
+- **Migrating an existing extension** — Port a raw-SDK extension step by step: [Migration](migration.md).
 
-**Add pages and forms** — detail views, list pages and forms with typed values: [Views and forms](views-and-forms.md).
-
-**Keep settings and data** — preferences, typed storage and a catalogue Dupin matches natively: [Preferences, storage and catalog](preferences-storage-catalog.md).
-
-**Share behaviour** — logging, caching and guards as middleware, or packaged as a plugin: [Middleware and plugins](middleware-and-plugins.md).
-
-**Port an existing extension** — [Migration](migration.md) walks through eight real ports verified against their original fixtures.
-
-## Where things go wrong
+## Troubleshooting
 
 | Symptom | Likely cause |
 | --- | --- |
-| `loading the module threw ReferenceError: TextEncoder is not defined` | Dupin's runtime has no `TextEncoder`, timers, `console` or `Intl`; remove them from your code or dependencies |
-| `the bundle imports Node built-in "fs"` | A dependency needs Node; use the host services (`sdk.http`, `sdk.storage`, …) instead |
-| `needs-consent` when a search runs | Declare the capability in `package.json`; the user then allows it once in Dupin |
-| Nothing happens after the keyword | `keyword` must be one word without spaces; with `emptyQuery: true` the extension also answers an empty query |
-| `dupin ext check` cannot find the module | `dupin.main` must point at the built file and that file must exist |
+| `loading the module threw ReferenceError: TextEncoder is not defined` | Dupin's QuickJS runtime has no `TextEncoder`, timers, `console`, or `Intl`. Remove them from your code or dependencies. |
+| `the bundle imports Node built-in "fs"` | Your code or a dependency imports a Node built-in. Use Dupin's host services (`sdk.http`, `sdk.storage`, etc.) instead. |
+| `needs-consent` when a search runs | Declare the capability in `package.json`, then allow the scope in Dupin. |
+| Nothing happens after typing the keyword | `keyword` must be a single word without spaces. Set `"emptyQuery": true` in `package.json` if the extension should respond before the user types a query. |
+| `dupin ext check` cannot find the module | Ensure `dupin.main` points to the built file (`dist/main.js`) and run `bun run build`. |

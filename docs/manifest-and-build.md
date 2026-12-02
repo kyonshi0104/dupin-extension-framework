@@ -1,8 +1,8 @@
-# Manifest and build
+# Manifest and Build
 
-A Dupin extension is a folder with a `package.json` whose `dupin` key is the **manifest**, plus one JavaScript module that Dupin loads. The manifest is read as plain JSON before any code runs; it says how the extension is invoked and, through `capabilities`, the most it may ever do. This page covers every manifest field, the consent model that sits on top of `capabilities`, the helpers the framework offers for keeping the manifest honest (`validateManifest`, `manifestFromExtension`, `generateDocs`), and `buildExtension`, which turns your TypeScript into the single ES module Dupin runs.
+A Dupin extension consists of a `package.json` containing a `dupin` **manifest**, plus a single JavaScript module that Dupin loads. Dupin reads the manifest as plain JSON before executing any code to determine how the extension is triggered and what `capabilities` it may request. This page documents the manifest schema, Dupin's consent model, the manifest helpers (`validateManifest`, `manifestFromExtension`, `generateDocs`), and `buildExtension`.
 
-## A minimal package
+## Minimal package
 
 ```json
 {
@@ -28,120 +28,120 @@ export default defineExtension({
 })
 ```
 
-`bun run build` (that is, `dupin-fw build`) bundles `src/extension.ts` into `dist/main.js`; `dupin-fw check` builds and validates the manifest. Commit `dist/main.js`: Dupin installs from Git and never runs a build.
+`bun run build` (`dupin-fw build`) bundles `src/extension.ts` into `dist/main.js`, and `dupin-fw check` builds and validates the manifest. Commit `dist/main.js`: Dupin installs extensions from Git without running a build step.
 
 ## Top-level `package.json` fields
 
-Dupin reads three keys outside `dupin`, and the framework adds one.
+Dupin reads three top-level keys outside `dupin`, and the framework reads `source`:
 
 | Key | Required | Rule |
 | --- | --- | --- |
-| `name` | yes | The extension's id: 1-64 lowercase letters, digits or hyphens (`^[a-z0-9-]{1,64}$`). No npm scopes, so `@scope/pkg` is invalid. |
-| `version` | yes | 1-32 characters, no whitespace. |
-| `keywords` | no | Include `"dupin-extension"` so GitHub discovery (`dupin ext search`) lists the repository. `dupin-fw create` writes it. |
-| `source` | no | The TypeScript entry that `dupin-fw build` (and `dupin ext build`) bundles into `dupin.main`. Dupin itself ignores it. Defaults to `src/extension.ts` in `dupin-fw build`. |
-| `dupin` | yes | The manifest, below. Every other key (`scripts`, `dependencies`, ...) is ignored by Dupin. |
+| `name` | yes | Extension ID: 1–64 lowercase letters, digits, or hyphens (`^[a-z0-9-]{1,64}$`). Scoped names (`@scope/pkg`) are not allowed. |
+| `version` | yes | 1–32 characters with no whitespace. |
+| `keywords` | no | Include `"dupin-extension"` so `dupin ext search` can discover the repository. Added by `dupin-fw create`. |
+| `source` | no | TypeScript entry point bundled into `dupin.main` by `dupin-fw build`. Ignored by Dupin itself. Defaults to `src/extension.ts`. |
+| `dupin` | yes | The extension manifest (below). Other `package.json` keys (`scripts`, `dependencies`, etc.) are ignored by Dupin. |
 
 ## The `dupin` manifest
 
-| Field | Type | Default | Meaning |
+| Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `title` | string | required | Shown on the keyword chip and in Settings. 1-80 characters. |
-| `keyword` | string | required (see below) | What the user types, then a space, to reach the extension. 1-32 **bytes**, no whitespace. |
-| `icon` | string | none | `sf:` plus an SF Symbol name (1-64 ASCII letters, digits and dots, for example `sf:puzzlepiece`), or an image file inside the package (`.png`, `.jpg`, `.jpeg`, `.svg`, `.pdf`, `.icns`). |
-| `main` | string | `main.js` | The module that exports `search` or `items`. Must end in `.js`, `.mjs`, `.ts`, `.mts` or `.tsx`. With the framework this is the build output, conventionally `dist/main.js`. |
-| `defaultSearch` | boolean | `false` | `true` lists the `items` catalogue in the main search too, ranked with apps, without the extension seeing what is typed there. |
-| `emptyQuery` | boolean | `false` | `true` calls `search` with an empty query as soon as the keyword is typed. Needed for a command extension to show its command list (see below). |
-| `match` | `'fuzzy'` \| `'words'` | `'fuzzy'` | How the `items` catalogue is matched. `fuzzy` ranks like apps; `words` keeps items that contain every typed word, in catalogue order, as a history is searched. |
-| `preferences` | object | none | Up to 16 choices that every call receives. See below. |
-| `capabilities` | object | none | The most the extension may do. See below. |
-| `provides` | object | none | Filters and kind actions that the user's `[advanced]` config may compose into Dupin's own sources. Up to 8 filters and 8 actions per kind. |
-| `shaders` | object | none | Up to 16 backdrop shaders: `{ "<name>": { "title": "...", "file": "shaders/x.wgsl" } }`, names of 1-64 lowercase letters, digits or hyphens, files up to 32 KiB. |
+| `title` | `string` | required | Display name shown on the keyword chip and in Settings (1–80 characters). |
+| `keyword` | `string` | required (see below) | Trigger word typed before a space (1–32 **UTF-8 bytes**, no whitespace). |
+| `icon` | `string` | none | `sf:<name>` for an SF Symbol (1–64 ASCII letters, digits, and dots, such as `sf:puzzlepiece`), or a package-relative image path (`.png`, `.jpg`, `.jpeg`, `.svg`, `.pdf`, `.icns`). |
+| `main` | `string` | `'main.js'` | Entry module exporting `search` or `items`. Must end in `.js`, `.mjs`, `.ts`, `.mts`, or `.tsx`. Conventionally `dist/main.js` for framework extensions. |
+| `defaultSearch` | `boolean` | `false` | When `true`, includes `items` catalog entries in Dupin's main search alongside apps without exposing the query to your extension. |
+| `emptyQuery` | `boolean` | `false` | When `true`, invokes `search` with `""` immediately after the keyword and space. Required for command extensions to show their command list. |
+| `match` | `'fuzzy' \| 'words'` | `'fuzzy'` | Catalog matching mode: `fuzzy` ranks like apps; `words` retains items containing every typed word in catalog order. |
+| `preferences` | `object` | none | Up to 16 user settings passed to every call. |
+| `capabilities` | `object` | none | Maximum host permissions the extension may request. |
+| `provides` | `object` | none | Filters and kind actions composable into Dupin's built-in sources (up to 8 filters and 8 actions per kind). |
+| `shaders` | `object` | none | Up to 16 backdrop shaders (`{ "<name>": { "title": "...", "file": "shaders/x.wgsl" } }`, files up to 32 KiB). |
 
-Any other key inside `dupin` is an error (`unknown-key`).
+Any other key inside `dupin` produces an `unknown-key` error.
 
 ### `keyword` and shader packs
 
-`keyword` is required unless the package only contributes `shaders`. A package without a keyword is a **shader pack**: it runs no code, so it needs no `main` and may not set `main`, `defaultSearch`, `emptyQuery`, `match`, `preferences`, `capabilities` or `provides`. `validateManifest` accepts a missing keyword when `dupin.shaders` is present; it does not enforce the "no code keys" half of that rule, Dupin's own `dupin ext check` does. A keyword that another command already uses (a built-in, a Dictionary alias, a web search keyword, another extension) makes Dupin skip the extension and report it in Settings.
+`keyword` is required unless the package only defines `shaders`. A shader pack runs no code and may not set `main`, `defaultSearch`, `emptyQuery`, `match`, `preferences`, `capabilities`, or `provides`. (`validateManifest` allows a missing `keyword` when `dupin.shaders` is present; `dupin ext check` enforces the full shader-pack rules.) If a `keyword` conflicts with another command or extension, Dupin skips the extension and reports the conflict in Settings.
 
 ### `emptyQuery` and commands
 
-With `defineCommand`, an empty query lists the commands. Dupin only calls `search` for an empty query when `emptyQuery` is `true`, so a command extension without it looks dead until the user types a letter. `manifestFromExtension` sets it for you whenever the definition has `commands`, and `validateManifest` warns (`empty-query`) when it is missing. The `command` and `memo` templates already set `"emptyQuery": true`.
+With `defineCommand`, an empty query renders the top-level command list. Because Dupin only calls `search` on an empty query when `emptyQuery` is `true`, command extensions should set `"emptyQuery": true`. `manifestFromExtension` sets this automatically when commands are present, and `validateManifest` emits an `empty-query` warning if it is missing.
 
 ### `preferences`
 
-Each entry is `{ title, type, default, ... }` with `type` one of:
+Each entry is `{ title, type, default, ... }`:
 
 | `type` | Extra fields | Value in `ctx.preferences` |
 | --- | --- | --- |
 | `checkbox` | `default: boolean` | `boolean` |
-| `select` | `options: string[]`, `default: string` | one of `options` |
-| `number` | `min`, `max`, `default` (numbers) | `number` within range |
+| `select` | `options: string[]`, `default: string` | One of `options` |
+| `number` | `min`, `max`, `default` (numbers) | `number` within `[min, max]` |
 
-There is no string or secret type; keep secrets out of preferences. Write the declarations once with `definePreferences(...)` and paste its `.declarations` into `package.json` (or generate the block with `manifestFromExtension`); `validateManifest` then reports any drift between the two as `preferences-mismatch`. More in [Preferences, storage, catalog](preferences-storage-catalog.md).
+Dupin has no string or secret preference type. Declare preferences with `definePreferences(...)` and copy `.declarations` into `package.json` (or use `manifestFromExtension`); `validateManifest` catches drift as `preferences-mismatch`. See [Preferences, Storage, and Catalog](preferences-storage-catalog.md).
 
 ### `capabilities`
 
-An extension reaches nothing on its own. Each capability below is declared statically and is a *ceiling*: the user still has to allow every scope (see [the consent model](#the-consent-model)).
+Extensions start with no host access. Each capability declared in `package.json` sets an upper bound; the user still grants or denies each scope individually (see [The consent model](#the-consent-model)).
 
 | Capability | Shape | Limits and notes |
 | --- | --- | --- |
-| `http` | `[{ "origin": "https://api.github.com", "methods": ["GET"] }]` | Up to 32 entries. Origins are lowercase `https://host[:port]` with no path and no `:443`. Methods from `GET HEAD POST PUT PATCH DELETE`. |
-| `files` | `{ "notes": { "kind": "directory", "access": ["read", "list"], "path": "~/Notes" } }` | Up to 16 named scopes. `kind` is `file` or `directory`; `access` is `read` and/or `list`. `path` (absolute or under `~/`) fixes the target; without it the user picks one. |
-| `exec` | `{ "sockets": { "program": "/usr/sbin/lsof", "args": ["-nP"], "output": true, "background": true } }` | Up to 16 named profiles. `args` is a template whose `{input}` placeholders take one line of text each. `program` is an absolute path (or the user picks one); `"@script:<name>": {}` refers to one of the user's script commands. `output` asks for stdout and stderr; `outputBytes` (with `output`) caps each stream, 64 KiB by default and 1 MiB at most; `background` lets the profile run while the user types; `sshAgent` hands a picked program `SSH_AUTH_SOCK`. |
-| `storage` | `{ "quotaBytes": 1048576, "retentionDays": 30, "sync": false }` | Encrypted records private to the package. `quotaBytes` is required (1 byte to 64 MiB). `retentionDays` is 1-3650. `sync: true` asks for `storage:sync`. |
-| `clipboard` | `["read", "write", "watch", "paste"]` | `paste` lets a row's `paste` action paste into the front app; without it Dupin copies. |
-| `dictionary` | `["lookup"]` | |
-| `calculator` | `["evaluate"]` | |
-| `snippets` | `["write"]` | Change the user's snippets, from an action the user chose. |
-| `calendar` | `{ "access": ["read"], "pastDays": 0, "futureDays": 30 }` | Both day counts are 0-366. |
-| `contacts` | `["read"]` | Names, organisations, emails and phone numbers. |
-| `windows` | `["read", "arrange"]` | `read` lists displays and the focused window; `arrange` moves it. Needs Accessibility. |
-| `context` | `["frontmost", "document"]` | The app in front, and the file its window showed, when the panel opened. |
-| `apps` | `["read", "control"]` | `control` hides, quits and force-quits apps. |
-| `audio` | `["read", "control"]` | Sound outputs and inputs; `control` chooses defaults and sets volume or mute. |
-| `bluetooth` | `["read", "connect"]` | Needs macOS Bluetooth access. |
-| `rows` | `{ "file": ["path"], "text": ["title", "text"] }` | Fields of Dupin's own row kinds (`text`, `url`, `file`, `app`) that your filters and kind actions may receive. |
-| `query` | `["read"]` | What is typed beyond the keyword, for matchers and the main search. |
+| `http` | `[{ "origin": "https://api.github.com", "methods": ["GET"] }]` | Up to 32 entries. Lowercase `https://host[:port]` with no path and no `:443`. Methods: `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`. |
+| `files` | `{ "notes": { "kind": "directory", "access": ["read", "list"], "path": "~/Notes" } }` | Up to 16 named scopes. `kind`: `file` or `directory`; `access`: `read` and/or `list`. `path` (absolute or `~/`) fixes the target; omit to let the user pick. |
+| `exec` | `{ "sockets": { "program": "/usr/sbin/lsof", "args": ["-nP"], "output": true, "background": true } }` | Up to 16 named profiles. `args` templates accept `{input}` placeholders (one line each). `program` is an absolute path (or user-picked); `"@script:<name>": {}` references a user script. `outputBytes` caps each stream (default 64 KiB, max 1 MiB); `background` permits running during `search`; `sshAgent` forwards `SSH_AUTH_SOCK`. |
+| `storage` | `{ "quotaBytes": 1048576, "retentionDays": 30, "sync": false }` | Encrypted per-extension record store. `quotaBytes` required (1 byte–64 MiB); `retentionDays` 1–3,650; `sync: true` requests `storage:sync`. |
+| `clipboard` | `["read", "write", "watch", "paste"]` | `paste` allows pasting into the frontmost app; without it, paste actions fall back to copying. |
+| `dictionary` | `["lookup"]` | System dictionary lookup. |
+| `calculator` | `["evaluate"]` | Expression evaluation. |
+| `snippets` | `["write"]` | Modify user snippets (from user-triggered actions only). |
+| `calendar` | `{ "access": ["read"], "pastDays": 0, "futureDays": 30 }` | Day counts: 0–366. |
+| `contacts` | `["read"]` | Names, organizations, emails, and phone numbers. |
+| `windows` | `["read", "arrange"]` | Lists displays and focused window; `arrange` moves windows (requires Accessibility). |
+| `context` | `["frontmost", "document"]` | Frontmost app and active document when the panel opened. |
+| `apps` | `["read", "control"]` | `control` hides, quits, and force-quits apps. |
+| `audio` | `["read", "control"]` | Audio devices; `control` sets defaults, volume, and mute. |
+| `bluetooth` | `["read", "connect"]` | Requires macOS Bluetooth permission. |
+| `rows` | `{ "file": ["path"], "text": ["title", "text"] }` | Fields of Dupin's built-in row kinds (`text`, `url`, `file`, `app`) exposed to filters and kind actions. |
+| `query` | `["read"]` | Query text beyond the keyword, for matchers and main search. |
 
-`validateManifest` checks the names of the capabilities and the shapes of `storage` and `http`; Dupin's `dupin ext check` validates every field and reports the exact path (for example `dupin.capabilities.http[0].origin`).
+`validateManifest` checks capability names and basic shapes for `storage` and `http`. Run `dupin ext check` for full schema validation.
 
-::: tip The storage quota
-`quotaBytes` is what the user's disk will hold for your records. The framework's memo template and the `defineStorage` helper both assume `{ "storage": { "quotaBytes": 1048576 } }` (1 MiB); change it to what you need.
+::: tip Storage quota
+`defineStorage` and the `memo` template default to `{ "storage": { "quotaBytes": 1048576 } }` (1 MiB). Adjust `quotaBytes` to match your extension's needs.
 :::
 
 ## The consent model
 
-Declaring a capability does not grant it. Dupin checks every host request against the declaration, the version the user allowed and the user's choices.
+Declaring a capability does not grant permission. Dupin enforces consent on every host call:
 
-1. **A declaration is the most an extension can get.** Anything malformed, unknown or out of range rejects the package with a diagnostic naming the field.
-2. **Each item is its own scope.** One origin, one named folder, one exec profile. A scope's name is how errors, Settings and grant files refer to it: `http:https://api.github.com`, `files:notes`, `exec:git-status`, `script:open-in-zed`, `storage`, `storage:sync`, `clipboard:read`, `dictionary`, `calculator`, `snippets`, `calendar`, `contacts:read`, `windows:arrange`, `context:document`, `apps:control`, `audio:control`, `bluetooth:connect`, `rows:file`, `query`.
-3. **The extension starts off.** An extension that declares capabilities is off until the user turns it on; its first request fails with `disabled` and the panel offers **Turn on *Name*?**. Turning it on grants nothing.
-4. **Each scope asks once.** A request for an undecided scope fails with `needs-consent` and the panel shows **Allow *Name* to ...?** above the extension's rows. The user answers **Allow** or **Deny**. A request that needs macOS access (Calendars, Contacts, Accessibility, Bluetooth, clipboard reads) offers **Request Access** instead.
-5. **Choices belong to a version.** Any change to `package.json` or a module is a new revision. A revision that declares a scope no wider keeps the choice; one that widens it asks again; one that drops it forgets it.
-6. **Requests end with their call.** A request still running when its call ends asks nothing and stores nothing.
+1. **Declarations are upper bounds.** Malformed, unknown, or out-of-range declarations cause Dupin to reject the package.
+2. **Each resource is a separate scope.** Scopes are named individually in errors, Settings, and grant files (for example `http:https://api.github.com`, `files:notes`, `exec:git-status`, `script:open-in-zed`, `storage`, `storage:sync`, `clipboard:read`, `windows:arrange`, `audio:control`).
+3. **Extensions with capabilities start disabled.** The first host request rejects with `disabled` and prompts the user to turn the extension on. Enabling it does not grant any scopes.
+4. **Each scope prompts once.** An undecided scope rejects with `needs-consent` and displays an inline prompt (or **Request Access** for macOS TCC permissions such as Calendars, Contacts, Accessibility, Bluetooth, and clipboard reads).
+5. **Grants are tied to package revisions.** Updating `package.json` or any module creates a new revision. Narrowed or unchanged scopes keep their grants; widened scopes prompt again; removed scopes are forgotten.
+6. **Requests end with their call.** In-flight requests are aborted if the call times out.
 
-### While typing versus an action the user chose
+### While typing vs. user-triggered actions
 
-Some capabilities are usable while the user types (a query is running), others only from an action the user explicitly chose (an Enter on a row):
+Some host operations are allowed during `search` or view rendering; others require an explicit user action:
 
-| Capability | While typing | Needs an action the user chose |
+| Capability | Allowed while typing | Requires user action |
 | --- | --- | --- |
-| `http` | `GET`, `HEAD` | any other method |
-| `files` | read, list | |
-| `exec` | profiles with `background: true` | any other program or script |
-| `storage` | everything, writes included | |
-| `dictionary`, `calculator`, `calendar`, `contacts`, `context` | reads | |
-| `windows` | reading | moving a window |
-| `apps`, `audio`, `bluetooth` | reading | control, connect |
-| `snippets` | | changing snippets |
-| `clipboard` | watching | reading, writing, pasting |
+| `http` | `GET`, `HEAD` | `POST`, `PUT`, `PATCH`, `DELETE` |
+| `files` | `read`, `list` | — |
+| `exec` | Profiles with `background: true` | All other profiles and scripts |
+| `storage` | All operations (including writes) | — |
+| `dictionary`, `calculator`, `calendar`, `contacts`, `context` | Reads | — |
+| `windows` | `read` | `arrange` |
+| `apps`, `audio`, `bluetooth` | `read` | `control`, `connect` |
+| `snippets` | — | `write` |
+| `clipboard` | `watch` | `read`, `write`, `paste` |
 
-A call attempted in the wrong phase fails with `needs-activation`.
+Calling an action-only operation during `search` rejects with `DupinError('needs-activation')`.
 
-### Errors your code can branch on
+### Handling `DupinError` codes
 
-A failed host request rejects with a `DupinError` whose `code` you can test. Use `sdk.DupinError` (not an import of `dupin`, see [gotchas](#gotchas)):
+Host requests reject with `sdk.DupinError` (always reference `sdk.DupinError` rather than importing from `'dupin'`; see [Gotchas](#gotchas)):
 
 ```ts
 import { defineAction, toast } from '@dupin/framework'
@@ -164,24 +164,22 @@ const paste = defineAction({
 
 | `code` | Meaning |
 | --- | --- |
-| `needs-consent` | The scope is undecided, a revision widened it, or macOS has not been asked. Dupin shows the request in the panel. `scope`, `description` and `permission` on the error say what is missing. |
-| `needs-activation` | Only an action the user chose may do this. |
-| `disabled` | The extension is off. |
-| `revoked` | The user revoked the scope, or its access changed while the request ran. |
-| `denied` | The user's configuration denies the scope. |
-| `os-denied` | macOS denied the access. |
-| `undeclared` | The package does not declare this scope (an origin it never listed). |
-| `out-of-scope` | The request goes beyond the declaration: another method, a wider calendar window, a window frame off every display. |
-| `quota-exceeded` | A storage write would pass `quotaBytes`. |
-| `invalid` | An argument is malformed or out of range, for example a non-text `exec` input. |
-| `too-many-calls` | More than 16 requests wait at once, or one call made more than 256. |
-| `too-large` | A request or result exceeds 2 MiB out or 4 MiB back. |
-| `unavailable` | No service answers here, as in `dupin ext run` and in the framework's test host. |
-| service codes | For example `not-found`, `timeout`, `blocked-address`, `failed`. |
+| `needs-consent` | Scope is undecided, widened by a new revision, or awaiting macOS permission. `scope`, `description`, and `permission` identify what is needed. |
+| `needs-activation` | Operation is only allowed from a user-triggered action. |
+| `disabled` | Extension is disabled. |
+| `revoked` | User revoked the scope or access changed mid-request. |
+| `denied` | User denied the scope. |
+| `os-denied` | macOS denied the system permission. |
+| `undeclared` | Scope is not declared in `package.json`. |
+| `out-of-scope` | Request exceeds the declared bounds (wrong HTTP method, calendar range, off-screen window frame, etc.). |
+| `quota-exceeded` | Storage write would exceed `quotaBytes`. |
+| `invalid` | Malformed argument (for example, non-string `exec` input). |
+| `too-many-calls` | More than 16 concurrent requests or 256 total requests in one call. |
+| `too-large` | Request exceeds 2 MiB or response exceeds 4 MiB. |
+| `unavailable` | Host service is unavailable (as in `dupin ext run` and `createTestClient`). |
+| Service-specific | Such as `not-found`, `timeout`, `blocked-address`, `failed`. |
 
-A request counts against its call's deadline: 2 seconds while the user types, 30 seconds for an action.
-
-Consent is not simulated by `createTestClient`. To see how your extension behaves while a scope is `pending` or `deny`, write a fixture with `replies.consent` and replay it with `dupin ext test` (see [Testing](testing.md#fixtures-for-dupin-ext-test)).
+Consent is not simulated by `createTestClient`. To test `pending` or `deny` flows, write a fixture with `replies.consent` and run `dupin ext test` (see [Testing](testing.md#fixtures-for-dupin-ext-test)).
 
 ## `validateManifest`
 
@@ -189,61 +187,61 @@ Consent is not simulated by `createTestClient`. To see how your extension behave
 import { validateManifest } from '@dupin/framework/manifest'
 
 const diagnostics = validateManifest(pkg, {
-  extension,                      // the default export of src/extension.ts
-  exports: ['search', 'actions'], // names the built entry exports
+  extension,                      // default export of src/extension.ts
+  exports: ['search', 'actions'], // named exports of the built bundle
   exists: (path) => existsSync(join(dir, path)),
 })
 ```
 
-Signature: `validateManifest(pkg: unknown, options?: ValidateOptions): Diagnostic[]`. It never throws; it returns every problem it finds, in order.
+`validateManifest(pkg: unknown, options?: ValidateOptions): Diagnostic[]` never throws; it returns all diagnostics in order:
 
 ```ts
 interface Diagnostic {
   severity: 'error' | 'warning'
   code: string
   message: string
-  field?: string   // for example "dupin.keyword"
+  field?: string
   hint?: string
 }
 
 interface ValidateOptions {
-  extension?: ExtensionDefinition   // check the manifest against the definition
-  exports?: readonly string[]       // names the built entry module exports
-  exists?: (path: string) => boolean // for `main`
+  extension?: ExtensionDefinition
+  exports?: readonly string[]
+  exists?: (path: string) => boolean
 }
 ```
 
-Each check runs only when the information is available: the definition checks need `extension`, the entry checks need `exports`, and `main-missing` needs `exists`. After `invalid-package` and `missing-dupin` it stops, because nothing else can be checked.
+Checks run only when the corresponding option is provided (`extension` for definition checks, `exports` for export checks, `exists` for `main-missing`). Validation stops early on `invalid-package` or `missing-dupin`.
 
 ### Every diagnostic code
 
-| Code | Sev. | Cause | Fix |
+| Code | Severity | Cause | Fix |
 | --- | --- | --- | --- |
-| `invalid-package` | error | `pkg` is not an object. | Pass the parsed `package.json`. |
-| `invalid-name` | error | `name` is not 1-64 lowercase letters, digits or hyphens. | Rename; no uppercase, spaces, underscores or `@scope/`. |
-| `invalid-version` | error | `version` missing, empty, over 32 characters or contains whitespace. | Use something like `0.1.0`. |
-| `missing-dupin` | error | No `dupin` object. | Add the manifest. |
-| `unknown-key` | error | A key inside `dupin` that is not one of the eleven known fields. `field` names it. | Remove or fix the typo. |
-| `invalid-title` | error | `title` is not a string of 1-80 characters. | Shorten or add it. |
-| `missing-keyword` | error | No `keyword` and no `shaders`. | Add `keyword`. |
-| `invalid-keyword` | error | `keyword` is empty, contains whitespace, is not a string, or exceeds 32 **bytes** (non-ASCII letters count for more than one). | Use a short ASCII word. |
-| `invalid-main` | error | `main` does not end in `.js`, `.mjs`, `.ts`, `.mts` or `.tsx`. | Point it at the module. |
-| `main-missing` | error | `exists(main)` is false. Hint: run the build and commit its output. | `bun run build`; make sure `dist/` is not git-ignored. |
-| `too-many-preferences` | error | More than 16 preferences. | Remove some. |
-| `unknown-capability` | error | A capability name outside the 17 known ones. | Fix the name (see the table above). |
-| `invalid-storage` | error | `storage` is not an object with a numeric `quotaBytes`. | `{ "quotaBytes": 1048576 }`. |
-| `invalid-http-origin` | error | An `http` entry whose `origin` is not a string starting with `https://`. | Use `https://host`. |
-| `storage-undeclared` | error | The definition has `defineStorage()` storage but there is no `capabilities.storage`. Needs `extension`. | Add `{ "storage": { "quotaBytes": 1048576 } }`. |
-| `preferences-mismatch` | error | `dupin.preferences` differs (key order ignored) from `definePreferences().declarations`. Needs `extension`. | Paste `declarations` into `package.json`. |
-| `empty-query` | **warning** | The definition has `commands` and `emptyQuery` is not `true`. Needs `extension`. | Set `"emptyQuery": true`. |
-| `missing-export` | error | The definition uses search/commands, actions/forms, views/forms or a catalog, but `exports` lacks `search`, `actions`, `views` or `items` respectively. Needs `extension` and `exports`. | Export it, or use the generated entry. |
-| `no-entry` | error | `exports` has neither `search` nor `items`. Needs `exports`. | Export one of them. |
+| `invalid-package` | error | `pkg` is not an object. | Pass parsed `package.json`. |
+| `invalid-name` | error | `name` does not match `^[a-z0-9-]{1,64}$`. | Use lowercase letters, digits, and hyphens only (no `@scope/`). |
+| `invalid-version` | error | `version` missing, >32 chars, or contains whitespace. | Use a valid version string such as `0.1.0`. |
+| `missing-dupin` | error | Missing `dupin` object. | Add the `dupin` manifest block. |
+| `unknown-key` | error | Unrecognized key inside `dupin`. | Remove or fix the key name. |
+| `invalid-title` | error | `title` is not a string of 1–80 characters. | Provide a valid title. |
+| `missing-keyword` | error | Neither `keyword` nor `shaders` is set. | Add `keyword`. |
+| `invalid-keyword` | error | `keyword` is empty, has whitespace, or exceeds 32 UTF-8 bytes. | Use a shorter single word. |
+| `invalid-main` | error | `main` does not end in `.js`, `.mjs`, `.ts`, `.mts`, or `.tsx`. | Point `main` at a valid module file. |
+| `main-missing` | error | `exists(main)` returned `false`. | Run `bun run build` and ensure `dist/` is tracked. |
+| `too-many-preferences` | error | More than 16 preferences. | Reduce to 16 or fewer. |
+| `unknown-capability` | error | Capability name not in Dupin's 17 capabilities. | Check spelling against the capabilities table. |
+| `invalid-storage` | error | `capabilities.storage` lacks a numeric `quotaBytes`. | Set `{ "quotaBytes": 1048576 }`. |
+| `invalid-http-origin` | error | `http` entry `origin` does not start with `https://`. | Use an `https://` origin. |
+| `storage-undeclared` | error | Extension uses `defineStorage()` without `capabilities.storage` (needs `extension`). | Add `capabilities.storage`. |
+| `preferences-mismatch` | error | `dupin.preferences` differs from `definePreferences().declarations` (needs `extension`). | Sync `dupin.preferences` with `.declarations`. |
+| `empty-query` | warning | Extension has `commands` without `"emptyQuery": true` (needs `extension`). | Add `"emptyQuery": true`. |
+| `missing-export` | error | Bundle `exports` is missing `search`, `actions`, `views`, or `items` required by `extension` (needs `extension` and `exports`). | Export the missing property or use the generated entry. |
+| `no-entry` | error | `exports` has neither `search` nor `items` (needs `exports`). | Export `search` or `items`. |
 
 ### What it does not check
 
-`validateManifest` is a fast, framework-side pre-check, not a replacement for Dupin. It does not validate `icon`, `match`, `defaultSearch`, the shape of individual preferences, the contents of the capabilities other than `storage` and `http` origins, HTTP method names, `provides` or `shaders`. Run `dupin ext check <dir>` for the full validation.
+`validateManifest` is a fast pre-check, not a replacement for Dupin's validator. It does not validate `icon`, `match`, `defaultSearch`, individual preference schemas, HTTP method names, non-`storage`/`http` capability shapes, `provides`, or `shaders`. Always run `dupin ext check <dir>` before releasing.
 
-The `dupin-fw check` command loads `src/extension.ts` and calls `validateManifest` with `extension`, `exports` and `exists`, so from the CLI you get the structural checks, `main-missing`, `no-entry` and the definition checks (`storage-undeclared`, `preferences-mismatch`, `empty-query`, `missing-export`). If your source file is not named `extension.ts` the definition is not loaded and those four do not run. You can also assert the same in a test, which keeps the check in CI:
+`dupin-fw check` loads `src/extension.ts` (when the source filename is `extension.{ts,mts,js,mjs}`) and passes `extension`, `exports`, and `exists` to `validateManifest`. You can also assert manifest consistency in unit tests:
 
 ```ts
 import { expect, test } from 'bun:test'
@@ -261,42 +259,34 @@ test('manifest matches the definition', () => {
 ```ts
 import { manifestFromExtension } from '@dupin/framework/manifest'
 
-manifestFromExtension(extension, {
+const dupin = manifestFromExtension(extension, {
   title: 'Translator',
   keyword: 'tr',
   main: 'dist/main.js',
   icon: 'sf:globe',
   emptyQuery: true,
-  capabilities: { http: [{ origin: 'https://api.mymemory.translated.net', methods: ['GET'] }] },
+  capabilities: {
+    http: [{ origin: 'https://api.mymemory.translated.net', methods: ['GET'] }],
+  },
 })
 ```
 
-It returns the `dupin` block, so preferences are written once. `ManifestInit` is `{ title, keyword, main?, icon?, emptyQuery?, capabilities? }`.
+`ManifestInit` accepts `{ title, keyword, main?, icon?, emptyQuery?, capabilities? }`:
 
-- `preferences` comes from `extension.preferences.declarations` when the definition has preferences.
-- `emptyQuery` defaults to `true` when the definition has `commands`; pass `emptyQuery: false` to force it off. When there are no commands it is only written if you pass `true`.
-- If the definition uses `defineStorage()` and you did not declare `storage`, it adds `{ quotaBytes: 1048576 }`. An explicit `capabilities.storage` is kept as given.
-- It never infers other capabilities from your code: permissions are declared explicitly. It also never writes `defaultSearch`, `match`, `provides` or `shaders`.
-
-Paste the result into `package.json` once, or print it from a script. A typical guard is the test above, which turns drift into a failing build.
+- Copies `extension.preferences.declarations` into `preferences` when defined.
+- Sets `emptyQuery: true` automatically when `extension.commands` is non-empty (pass `emptyQuery: false` to disable).
+- Adds `capabilities.storage = { quotaBytes: 1048576 }` if `extension.storage` is defined and `capabilities.storage` is not provided.
+- Never infers other capabilities from code and never writes `defaultSearch`, `match`, `provides`, or `shaders`.
 
 ## `generateDocs`
 
 ```ts
 import { generateDocs } from '@dupin/framework/manifest'
 
-generateDocs(extension, 'Translator') // title defaults to extension.name
+const markdown = generateDocs(extension, 'Translator') // title defaults to extension.name
 ```
 
-Returns a Markdown string, derived from the definition, with these sections (each only when it has content):
-
-1. `# <title>`.
-2. `## Commands`: one `###` heading per command path (`memo add`), the command's description, and a table of its arguments with columns Argument (name plus `positional`, `--name`, `-s`, `rest`), Type, Required, Default and Description. Subcommands follow their parent.
-3. `## Actions`: one line per action, name and title.
-4. `## Pages`: the names of views and forms.
-5. `## Preferences`: key, title, type and default.
-
-`dupin-fw docs <dir>` prints it for `src/extension.ts`. Pipe it into your README: `bun src/cli/main.ts docs . > COMMANDS.md`.
+Generates a Markdown reference from the extension definition with sections for `## Commands` (including nested subcommands and argument tables), `## Actions`, `## Pages` (views and forms), and `## Preferences`. Run `dupin-fw docs . > COMMANDS.md` from the CLI.
 
 ## `buildExtension`
 
@@ -311,17 +301,17 @@ const result = await buildExtension({
 if (!result.ok) console.error(result.diagnostics)
 ```
 
-`buildExtension(options): Promise<BuildResult>` bundles an extension into the single ES module Dupin loads, using `Bun.build` with `target: 'browser'`, `format: 'esm'` and no code splitting. Only `dupin` stays external, because Dupin provides it at runtime.
+`buildExtension(options): Promise<BuildResult>` bundles an extension into a single ES module using `Bun.build` (`target: 'browser'`, `format: 'esm'`, `splitting: false`, `external: ['dupin']`).
 
 ### Options
 
-| Option | Type | Default | Meaning |
+| Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `entry` | string | none | A module that already exports the adapter's named exports (`search`, `actions`, ...). Use this or `extension`. |
-| `extension` | string | none | A module that default-exports `defineExtension(...)`. The entry is generated for it. When given, `entry` is ignored. |
-| `outfile` | string | required | Where to write the bundle. The directory is created if needed. |
-| `minify` | boolean | `false` | Minify the output. `dupin-fw build` and `check` always pass `true`. |
-| `sourcemap` | boolean | `false` | Also write `<outfile>.map` next to the bundle. The bundle then ends with a `//# debugId=...` comment. The CLI never sets it. |
+| `entry` | `string` | none | Custom entry module exporting `search`, `actions`, etc. Ignored when `extension` is set. |
+| `extension` | `string` | none | Module default-exporting a `defineExtension()` result; the entry is generated automatically. |
+| `outfile` | `string` | required | Output path (parent directories are created automatically). |
+| `minify` | `boolean` | `false` | Minify output (`dupin-fw build` and `check` pass `true`). |
+| `sourcemap` | `boolean` | `false` | Write an external sourcemap to `<outfile>.map`. |
 
 ### Result
 
@@ -329,17 +319,17 @@ if (!result.ok) console.error(result.diagnostics)
 interface BuildResult {
   ok: boolean
   outfile: string
-  bytes: number          // UTF-8 size of the bundle, 0 when the build failed
-  exports: string[]      // named exports of the bundle, for example ['actions', 'search']
+  bytes: number          // UTF-8 byte size of the bundle (0 on failure)
+  exports: string[]      // named exports of the bundle
   diagnostics: Diagnostic[]
 }
 ```
 
-Nothing is written to `outfile` unless `ok` is `true`, so a failed build leaves the previous output intact. A build that throws before bundling (see `entrySource` below) rejects instead of returning diagnostics.
+`outfile` is written only when `ok` is `true`, leaving any previous bundle intact on failure. If importing `extension` fails or the module has no default-exported object, `buildExtension` catches the error and returns `ok: false` with an `invalid-extension` diagnostic.
 
 ### The generated entry
 
-With `extension`, the framework generates a temporary module next to your source, `.dupin-entry-<pid>.ts`, bundles it, and removes it. For an extension that provides `search`, `actions` and `views`, it is equivalent to:
+When `extension` is passed, `buildExtension` writes a temporary `.dupin-entry-<pid>.ts` next to the source file, bundles it, and removes it in `finally`. The generated module looks like:
 
 ```ts
 import * as host from 'dupin'
@@ -353,130 +343,104 @@ export const actions = adapter.actions
 export const views = adapter.views
 ```
 
-The export list is computed by importing your module in Bun and calling `createAdapter(definition)` once, so it contains **exactly** what the extension provides:
+Only the exports actually produced by `createAdapter(definition)` are emitted:
 
-| Definition has | Export |
+| Definition includes | Named export |
 | --- | --- |
 | `search` or at least one command | `search` |
-| `catalog`, or `native.items` | `items` |
-| any action, form, plugin action or `native.actions` | `actions` |
-| any view, form or `native.views` | `views` |
+| `catalog` or `native.items` | `items` |
+| Any action, form, plugin action, or `native.actions` | `actions` |
+| Any view, form, or `native.views` | `views` |
 | `native.events` | `events` |
 | `native.filters` | `filters` |
 
-`entrySource(extensionPath)` is exported too and returns that text; it throws `"<path> must export a defineExtension() result as its default export"` when the module has no default-exported object.
+`entrySource(extensionPath)` is also exported from `@dupin/framework/build`. Calling `entrySource()` directly throws an `Error` if the module does not default-export an object.
 
 ### Which file name gets a generated entry
 
-`dupin-fw build` and `check` read `source` from `package.json` (default `src/extension.ts`) and decide by file name:
+`dupin-fw build` and `check` inspect `source` in `package.json` (default `src/extension.ts`):
 
-| Source file name | Treated as |
+| Source filename | Behavior |
 | --- | --- |
-| `extension.ts`, `extension.mts`, `extension.js`, `extension.mjs` (in any directory) | An extension module: `buildExtension({ extension })`, entry generated. |
-| anything else (`main.ts`, `index.ts`, ...) | Your own entry: `buildExtension({ entry })`. It must export `search`, `actions`, ... itself, typically by calling `createAdapter(extension, { host })`. |
-
-A hand-written entry looks like this:
-
-```ts
-// src/main.ts
-import * as host from 'dupin'
-import { createAdapter } from '@dupin/framework'
-import extension from './extension.ts'
-
-const adapter = createAdapter(extension, { host })
-export const search = adapter.search
-export const actions = adapter.actions
-```
-
-Use it when you need exports the generator does not know about, or when you port an extension that already has a `main.ts`.
+| `extension.ts`, `extension.mts`, `extension.js`, `extension.mjs` | Treated as an extension module (`buildExtension({ extension })`); entry is generated. |
+| Anything else (`main.ts`, `index.ts`, etc.) | Treated as a custom entry (`buildExtension({ entry })`); must call `createAdapter(extension, { host })` and export Dupin's named exports itself. |
 
 ### Rejected imports
 
-After bundling, the framework inspects the output and fails the build when anything other than relative code and `dupin` is imported.
+After bundling, `buildExtension` scans the output and fails if any import other than `'dupin'` remains:
 
-| Code | When | Hint |
+| Code | Cause | Fix |
 | --- | --- | --- |
-| `node-builtin` | Any import of a Node built-in: `fs`, `node:fs`, subpaths such as `fs/promises` or `path/posix`, in your code or in a dependency. One diagnostic per module. | Dupin extensions have no Node APIs; use the host services. |
-| `unresolved-import` | The bundled output still imports something other than `dupin` that the bundler left alone, for example a URL import (`https://...`). | Only relative modules and `"dupin"` resolve at runtime. |
-| `build-failed` | The bundler reported an error: a syntax error, a missing file, or a package it cannot resolve (`Could not resolve: "left-pad". Maybe you need to "bun install"?`). One diagnostic per log message, no hint. | Read the message; run `bun install` for a missing dependency. |
-| `no-output` | The bundler produced no entry module. | Report it; this should not happen. |
-| `invalid-extension` | With `extension`, the module has no default export, or it is not an object (`<path> must export a defineExtension() result as its default export`). | Default-export the result of `defineExtension()`. |
+| `node-builtin` | Import of any Node built-in (`fs`, `node:fs`, `fs/promises`, `path/posix`, etc.) in your code or a dependency. | Use Dupin host services via `sdk` instead of Node APIs. |
+| `unresolved-import` | Remaining non-`dupin` external import (for example a URL import). | Bundle or remove the external import. |
+| `build-failed` | Bundler syntax error, missing file, or unresolved package. | Check the error message or run `bun install`. |
+| `no-output` | Bundler produced no entry module. | Report as a bug. |
+| `invalid-extension` | `extension` module could not be imported or has no default-exported object. | Default-export the result of `defineExtension()`. |
 
-Built-ins are caught by a resolver plugin, so the failure appears even when a dependency only `require`s them lazily. The result has `ok: false`, `bytes: 0` and `exports: []`.
+### Determinism and bundle size
 
-### Determinism
+Building the same sources with the same Bun version produces byte-identical output. The temporary entry filename does not appear in the minified bundle, so CI can verify that a committed `dist/main.js` is up to date with `git diff --exit-code dist`.
 
-Building the same sources twice gives byte-identical output (a test compares the `bytes` of two builds). The temporary entry's name, which contains the process ID, is resolved away and does not appear in the bundle. The CLI always minifies, which also removes the `// path` comments an unminified bundle carries (those are relative to the project root). That makes diffs of a committed `dist/main.js` meaningful, and lets CI confirm the committed bundle is current by rebuilding and running `git diff --exit-code dist`. Build with the same Bun version in CI as locally: different bundler versions may print different code.
+The entire public runtime API of `@dupin/framework` minifies to under 30 KiB (enforced in tests).
 
-### Size
+## `source`, `main`, and committing `dist`
 
-The whole public runtime API of the framework minifies to under 30 KiB (a test enforces it), so a minimal extension bundle is small. `dupin-fw check` prints the byte size.
-
-## `source`, `main` and committing `dist`
-
-- `source` is the TypeScript entry for the bundler; `dupin.main` is where the bundle goes, and what Dupin loads. Dupin ignores `source`.
-- Dupin installs an extension from a Git repository (`dupin ext install github:owner/repo`) and **never runs anything from it**: no package manager, no scripts, no build. Whatever `dupin.main` points at must be committed. If it is missing, the install fails with a hint to build and commit.
-- Do not git-ignore `dist/`. `dupin-fw create` does not write a `.gitignore`; if you add one, keep `dist/` tracked.
-- An install checks: valid `dupin` key and `name`; `main` is a `.js`, `.mjs`, `.ts`, `.mts` or `.tsx` file (not a declaration file); no symbolic links, submodules or `.git` folders; at most 1,024 files, 4 MiB per file and 16 MiB in all, paths up to 512 bytes and 16 folders deep; the keyword is not already taken.
-- Tag releases (`v1.0.0`); an install without a ref takes the newest version tag, else the default branch. Add the `dupin-extension` GitHub topic for discovery.
-- `main` may also be TypeScript that Dupin runs as written (erasable syntax only), but that route cannot import `@dupin/framework` without bundling, so framework packages always ship the bundle.
+- `source` is the TypeScript input for `dupin-fw build`; `dupin.main` is the built output Dupin loads.
+- Dupin installs extensions from Git (`dupin ext install github:owner/repo`) without running any package manager or build scripts, so `dupin.main` must be committed. Keep `dist/` out of `.gitignore`.
+- Dupin's install checks enforce: valid `name` and `dupin` manifest; valid `main` file (not `.d.ts`); no symlinks, submodules, or `.git` directories; at most 1,024 files, 4 MiB per file, 16 MiB total; paths up to 512 bytes and 16 directories deep; no conflicting keyword.
+- Tag releases (for example `v1.0.0`) and add the `dupin-extension` GitHub topic for discovery.
 
 ## The QuickJS runtime
 
-Dupin runs the module in QuickJS-ng, in a sandboxed process, with a fresh engine for every query, `items` call, view, action and event. What that means for your code and your dependencies:
+Dupin executes each call in a sandboxed QuickJS-ng engine:
 
-**Not available**: `Intl`, `TextEncoder`, timers (`setTimeout`, `setInterval`), `console`, `AbortSignal`, files, network, processes and every Node API. Everything else comes from the host module `dupin`: `http`, `files`, `exec`, `storage`, `clipboard`, `dictionary`, `calculator`, `snippets`, `calendar`, `contacts`, `windows`, `context`, `apps`, `audio`, `bluetooth`, `items`, `DupinError` and `apiVersion` (5). The framework passes that module to handlers as `sdk`. The language itself has modules, `async`/`await`, regular expressions, `Date` and `JSON`.
-
-**No state between calls.** Module-level variables do not survive. State travels in `ctx.state` (views), `cursor` (catalogue) and `storage`.
-
-**Imports** resolve only to relative modules of your own folder and to `dupin`. No bare package names, URLs or absolute paths; that is why everything is bundled.
+- **Unavailable globals:** `Intl`, `TextEncoder`, timers (`setTimeout`, `setInterval`), `console`, `AbortSignal`, and all Node APIs. Standard ES features (modules, `async`/`await`, `RegExp`, `Date`, `JSON`) and Dupin's `dupin` host module (`sdk`) are available.
+- **No cross-call state:** Module-level variables reset on every call. Persist state via `ctx.state`, `cursor`, or `storage`.
+- **Imports:** Only relative modules and `'dupin'` resolve at runtime.
 
 | Limit | Value |
 | --- | --- |
-| Time per query, `items` load or compile | 2 seconds |
-| Time per `run` action | 30 seconds |
-| Heap | 16 MiB (64 MiB while compiling) |
+| Timeout (`search`, `items`, compile) | 2 seconds |
+| Timeout (action `run`) | 30 seconds |
+| Heap | 16 MiB (64 MiB during compilation) |
 | Stack | 512 KiB |
 | Modules | 256 modules, 4 MiB |
 | Promise jobs per call | 10,000 |
-| One answer | 50 items and 256 KiB (for `items`: 500 items and 1 MiB) |
-| A catalogue | 10,000 items and 8 MiB of text; 24 MiB across all extensions |
-| Host requests | 16 pending at once, 256 per call, 2 MiB out / 4 MiB back |
+| Response size | 50 items / 256 KiB (`search`); 500 items / 1 MiB (`items`) |
+| Catalog total | 10,000 items / 8 MiB per extension; 24 MiB across all extensions |
+| Host requests | 16 concurrent, 256 per call, 2 MiB request / 4 MiB response |
 
-A thrown error, a never-settling promise, an exhausted limit or an invalid answer becomes a "*Name* failed" row; it never affects Dupin or other extensions. The framework's own helpers respect these rules: it counts UTF-8 bytes by hand (`byteLength`) instead of using `TextEncoder`, and `row()` throws early when a title passes 512 bytes, a subtitle 2,048 or an id 128, or when a row has more than 8 actions.
+## Relationship with `dupin ext build`
 
-## How this relates to `dupin ext build`
+Dupin's CLI includes `dupin ext build <dir>`, which bundles `source` using **Rolldown**. For `@dupin/framework` packages, always use `dupin-fw build` instead:
 
-Dupin's own CLI has a bundler too: `dupin ext build <dir>` bundles `source` with **Rolldown** (from the package's `node_modules/.bin/rolldown` or `PATH`; Dupin never downloads it) into `dupin.main`, using the same rules (one ES module, `dupin` external, Node built-ins fail). `dupin-fw build` is the framework's counterpart using **Bun**, and it is the one to use for framework packages, for two reasons:
+- `dupin-fw build` generates the adapter entry module with named exports; `dupin ext build` bundles `src/extension.ts` directly, leaving only a `default` export that Dupin cannot invoke.
+- `dupin-fw build` uses Bun and does not require Rolldown to be installed.
 
-- It generates the entry (`createAdapter` plus the right exports). `dupin ext build` bundles `source` as is, and `src/extension.ts` only has a default export, so the result would have no `search` or `items` for Dupin to find.
-- It does not need Rolldown. Running `dupin ext build` on a framework package without Rolldown fails with "Rolldown is neither in the package's node_modules nor on PATH, and `source` needs bundling".
-
-The same applies to `dupin ext dev`: when `source` is set it bundles with Rolldown, so for a framework package use `dupin-fw dev` to rebuild and see [CLI](cli.md#recommended-workflow) for how to combine the two tools. The commands that only *load* the built output work as they do for any package: `dupin ext check`, `dupin ext run`, `dupin ext test`, `dupin ext render` and `dupin ext types`.
+For the same reason, use `dupin-fw dev` instead of `dupin ext dev` to watch and rebuild `dist/main.js`. All `dupin ext` commands that read the built bundle (`check`, `run`, `test`, `render`, `types`, `install`) work normally. See [CLI](cli.md#recommended-workflow).
 
 ## Errors at a glance
 
-| Where | Code | Meaning |
+| Source | Codes | Meaning |
 | --- | --- | --- |
-| `validateManifest` | see [the table](#every-diagnostic-code) | Manifest problems. |
-| `buildExtension` | `node-builtin`, `unresolved-import`, `build-failed`, `no-output`, `invalid-extension` | The bundle cannot run in Dupin. |
-| `buildExtension` (throws) | none | The `extension` module has no default-exported definition, or importing it failed. |
-| Dupin (`dupin ext check --json`) | for example `invalid-manifest` with `field` and `hint` | Dupin's full validation. |
+| `validateManifest` | See [Every diagnostic code](#every-diagnostic-code) | Manifest validation issues |
+| `buildExtension` | `node-builtin`, `unresolved-import`, `build-failed`, `no-output`, `invalid-extension` | Bundle or extension loading failure |
+| `entrySource` (direct call) | Throws `Error` | Module has no default-exported object or failed to import |
+| `dupin ext check --json` | e.g. `invalid-manifest` with `field` and `hint` | Dupin's full host validation |
 
 ## Gotchas
 
-- **Do not import values from `'dupin'` in `src/extension.ts`.** The generated entry imports your module in Bun to learn its exports, and Bun has no package called `dupin`: the build fails with `Cannot find package 'dupin'` (and so does `bun test`). Use `import type { ... } from 'dupin'` for types and reach the services through `sdk` in handlers (`sdk.storage`, `sdk.exec`, `sdk.DupinError`, `sdk.items.invalidate()`). Only a hand-written entry file imports `* as host from 'dupin'`.
-- **Top-level code of `extension.ts` runs at build time in Bun as well as in QuickJS.** Keep it free of side effects and of Node-only or QuickJS-only assumptions.
-- **`keyword` is limited in bytes, not characters.** A 12-letter Japanese keyword is 36 bytes and is rejected.
-- **A command extension needs `emptyQuery: true`** or its command list never shows.
-- **`dupin ext check` loads `dist/main.js`; it does not rebuild.** Build first, or run `dupin-fw check`, which builds and then validates.
-- **The extension's `name` in `defineExtension({ name })` is not the package id.** The id is `package.json`'s `name`.
-- **Not every manifest rule is checked by `validateManifest`.** Always run `dupin ext check` before releasing.
+- **Never import runtime values from `'dupin'` in `src/extension.ts`.** `buildExtension` and `bun test` import `src/extension.ts` in Bun, which has no `'dupin'` package. Use `import type { ... } from 'dupin'` for types and access host services via `sdk` (`sdk.storage`, `sdk.exec`, `sdk.DupinError`, `sdk.items.invalidate()`). Only a hand-written entry file imports `* as host from 'dupin'`.
+- **Top-level code in `extension.ts` runs in both Bun (at build time) and QuickJS (at runtime).** Avoid side effects and runtime-specific globals at module top level.
+- **`keyword` is measured in UTF-8 bytes, not characters.** Multi-byte characters count for 2–4 bytes each toward the 32-byte limit.
+- **`dupin ext check` does not rebuild.** Run `dupin-fw build` or `dupin-fw check` first.
+- **`defineExtension({ name })` is separate from `package.json`'s `name`.** Dupin uses `package.json`'s `name` as the extension ID.
+- **`validateManifest` is a subset of Dupin's checks.** Always run `dupin ext check` before publishing.
 
 ## See also
 
-- [CLI](cli.md): `dupin-fw build`, `check`, `dev`, `types`, `docs`.
-- [Testing](testing.md): the mock host, fixtures and consent replays.
-- [Preferences, storage, catalog](preferences-storage-catalog.md): the helpers behind `preferences`, `storage` and `items`.
-- [Migration](migration.md): porting a raw-SDK extension, including its manifest.
-- [Compatibility](compatibility.md) and [Design notes](design.md): why the runtime constraints shape the API.
+- [CLI](cli.md)
+- [Testing](testing.md)
+- [Preferences, Storage, and Catalog](preferences-storage-catalog.md)
+- [Migration](migration.md)
+- [Compatibility](compatibility.md) and [Design Notes](design.md)

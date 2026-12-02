@@ -1,18 +1,18 @@
 # Commands
 
-Commands turn the text typed after your extension's keyword into structured, validated input. You declare a command with a name and an argument schema (`defineCommand`). The framework tokenizes the query, finds the command, parses `--options` and positional words, and calls your `search` handler only when the input is complete and valid. While the user is still typing it calls `suggest`, or shows a default hint row. Mistakes become readable error rows, never exceptions.
+`defineCommand` parses the text typed after your extension's keyword into structured, validated arguments. The framework tokenizes the query, matches the command or subcommand, parses positional arguments and `--options`, and invokes your `search` handler only when the input is complete and valid. While the user is still typing, it calls `suggest` (or renders a default hint row). Invalid arguments render as readable error rows instead of throwing exceptions.
 
-A command extension has three modes, decided by what you pass to `defineExtension`:
+An extension operates in one of three modes depending on what you pass to `defineExtension`:
 
-| `commands` | `search` | Mode | Behaviour |
+| `commands` | `search` | Mode | Behavior |
 | --- | --- | --- | --- |
-| no | yes | free text | Every query goes to `search`. |
-| yes | no | command | Every query is routed to a command. |
-| yes | yes | hybrid | A query that starts with a command name goes to that command. Anything else goes to `search`. |
+| no | yes | Free text | Every query goes to `search`. |
+| yes | no | Command | Every query is routed to a command. |
+| yes | yes | Hybrid | Queries starting with a command name go to that command; everything else falls back to `search`. |
 
 ## Minimal example
 
-This is `examples/translator`. It is a command-only extension with one command.
+Condensed from `examples/translator` (command-only mode with one command):
 
 ```ts
 import { defineCommand, defineExtension, definePreferences, row } from '@dupin/framework'
@@ -33,20 +33,26 @@ const translate = defineCommand({
     },
     from: { type: 'string', default: 'en' },
   },
-  suggest: ({ missing }) => [row({ title: `translate <${missing[0]}>`, subtitle: 'Type the text to translate' })],
+  suggest: ({ missing }) => [
+    row({ title: `translate <${missing[0]}>`, subtitle: 'Type the text to translate' }),
+  ],
   async search({ values, prefs, sdk }) {
     const lang = values.lang ?? preferences.parse(prefs).lang
     const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(values.text)}&langpair=${values.from}|${lang}`
-    const body = (await (await sdk.http.fetch(url)).json()) as { responseData?: { translatedText?: string } }
+    const body = (await (await sdk.http.fetch(url)).json()) as {
+      responseData?: { translatedText?: string }
+    }
     const text = body.responseData?.translatedText
-    return text ? [row({ title: text, subtitle: `${values.from} → ${lang}`, text })] : [row({ title: 'No translation found' })]
+    return text
+      ? [row({ title: text, subtitle: `${values.from} → ${lang}`, text })]
+      : [row({ title: 'No translation found' })]
   },
 })
 
 export default defineExtension({ name: 'translator', preferences, commands: [translate] })
 ```
 
-The user can type any of these:
+All of these queries are valid:
 
 ```text
 translate Hello World            # text = "Hello World", from = "en"
@@ -58,130 +64,126 @@ translate "Hello, World" --from=de --lang en
 
 ### `defineCommand(options)`
 
-| Option | Type | Default | Meaning |
+| Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `name` | `string` | required | The word the user types. See the name rules below. |
-| `description` | `string` | none | Shown as the row subtitle in command lists and in the default "missing argument" row. |
-| `args` | `ArgSchema` | `{}` | Argument schema, keyed by argument name. See the [ArgSpec reference](#argspec-reference). |
-| `commands` | `CommandDef[]` | none | Subcommands. See [Nested commands](#nested-commands). |
-| `search` | `(args) => Rows` | none | Called when the input is valid. |
-| `suggest` | `(args) => Rows` | none | Called when the input is incomplete. |
+| `name` | `string` | required | Word the user types. See name rules below. |
+| `description` | `string` | none | Shown as the row subtitle in command lists and default missing-argument rows. |
+| `args` | `ArgSchema` | `{}` | Argument schema keyed by argument name. See [ArgSpec reference](#argspec-reference). |
+| `commands` | `CommandDef[]` | none | Nested subcommands. See [Nested commands](#nested-commands). |
+| `search` | `(args) => Rows` | none | Called when input is complete and valid. May be async. |
+| `suggest` | `(args) => Rows` | none | Called when input is incomplete. May be async. |
 
-`Rows` is `Item[]` or a `SearchResult` (`{ items }` or `{ sections }`). Both handlers may be async.
+`Rows` is `Item[]` or a `SearchResult` (`{ items }` or `{ sections }`).
 
-**Command names** must match `/^[^\s"'\\-][^\s"'\\]*$/u`. They cannot be empty, cannot start with `-`, and cannot contain whitespace, quotes or a backslash. Unicode names such as `翻訳` are fine. Matching is case-sensitive.
+**Command names** must match `/^[^\s"'\\-][^\s"'\\]*$/u`. They cannot be empty, start with `-`, or contain whitespace, quotes, or backslashes. Unicode names (such as `翻訳`) are allowed. Matching is case-sensitive.
 
 ### Handler arguments
 
 `search` receives:
 
-| Field | Type | Meaning |
+| Field | Type | Description |
 | --- | --- | --- |
-| `values` | inferred from `args` | The parsed arguments. See the typing rules below. |
-| `query` | `string` | The whole query, trimmed. It includes the command name. |
-| `rawQuery` | `string` | The query exactly as Dupin passed it. |
-| `path` | `readonly string[]` | Command names from the root, such as `['memo', 'add']`. |
-| `prefs` | `Preferences` | The **raw** preference object from Dupin. Call `definePreferences(...).parse(prefs)` to get typed values, as the example does. |
-| `sdk` | `DupinSDK` | The host module you gave `createAdapter`. |
-| `limit` | `number` | How many rows Dupin will show, at most 50. |
-| plugin fields | | Whatever your plugins' `context()` returned. |
+| `values` | inferred from `args` | Parsed argument values. Required arguments and arguments with a `default` are always present; others are optional. |
+| `query` | `string` | Trimmed query string, including the command name. |
+| `rawQuery` | `string` | Untrimmed query string as passed by Dupin. |
+| `path` | `readonly string[]` | Matched command names from root to leaf (for example `['memo', 'add']`). |
+| `prefs` | `Preferences` | Raw preferences from Dupin. Call `preferences.parse(prefs)` for typed values. |
+| `sdk` | `DupinSDK` | The host module passed to `createAdapter`. |
+| `limit` | `number` | Maximum rows Dupin will display (up to 50). |
+| Plugin fields | — | Fields returned by plugins' `context()` (at runtime). |
 
 `suggest` receives the same fields except `values`, plus:
 
-| Field | Type | Meaning |
+| Field | Type | Description |
 | --- | --- | --- |
-| `missing` | `readonly string[]` | Names still needed. Required arguments without a value, or an option that is still waiting for its value. |
-| `partial` | `Partial<values>` | What parsed so far, with defaults filled in. |
+| `missing` | `readonly string[]` | Required argument names without a value, or an option still waiting for its value. |
+| `partial` | `Partial<values>` | Arguments parsed so far, with defaults applied. |
 
-Two differences from a free-text `search`: command handlers get the raw `prefs`, and they get no typed `storage` argument. Use `sdk.storage` directly.
-
-`values` is typed from the schema. An argument with `required: true` or a `default` is always present. Every other argument is optional (`values.lang` above is `string | undefined`). An argument with a `default` is never reported as missing.
+Unlike free-text `search`, command handlers receive raw `prefs` and no typed `storage` argument (use `sdk.storage` directly).
 
 ### ArgSpec reference
 
-An `ArgSchema` maps each argument name to an `ArgSpec`. The name is the long option: `lang` is typed as `--lang`.
+An `ArgSchema` maps argument names to `ArgSpec` definitions. The key name is also the long option name (`lang` becomes `--lang`).
 
-| Field | Type | Default | Meaning |
+| Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `type` | `'string' \| 'number' \| 'boolean'` | required | How the text is converted. |
-| `required` | `boolean` | `false` | A missing value makes the parse `incomplete`. A `default` satisfies it. |
-| `default` | matches `type` | none | Used when the user gives no value. Defaults are not passed through `validate`. |
-| `description` | `string` | none | Documentation for your own code. The framework does not currently display it. |
-| `positional` | `boolean` | `false` | The argument can also be filled by a bare word, in declaration order. |
-| `rest` | `boolean` | `false` | A positional that collects every remaining positional word, joined by single spaces. |
-| `short` | `string` | none | A one-letter alias used as `-l`. |
-| `validate` | `(value) => string \| void` | none | Return a message to reject the converted value. |
+| `type` | `'string' \| 'number' \| 'boolean'` | required | Target type for coercion. |
+| `required` | `boolean` | `false` | Missing value marks the parse `incomplete`. Satisfied by `default`. |
+| `default` | matches `type` | none | Value used when omitted. Defaults are not passed to `validate`. |
+| `description` | `string` | none | Used by `generateDocs`; not displayed in Dupin rows. |
+| `positional` | `boolean` | `false` | Allows filling from bare words in declaration order. |
+| `rest` | `boolean` | `false` | Positional argument that collects all remaining positional words joined by single spaces. |
+| `short` | `string` | none | Single-character alias used as `-l`. |
+| `validate` | `(value) => string \| void` | none | Return an error message string to reject the coerced value. |
 
-Type conversion:
+Type coercion rules:
 
-| Type | Accepted text | Failure message |
+| Type | Accepted values | Error message |
 | --- | --- | --- |
-| `string` | Anything. | None. |
-| `number` | Anything `Number()` accepts and that is finite. `42`, `-3.5`, `1e3` and `0x10` pass. Empty text, `abc`, `Infinity` and `NaN` do not. | `"n" must be a number` |
-| `boolean` | `true`, `yes`, `on`, `1`, `false`, `no`, `off`, `0`, case-insensitive. | `"fast" must be true or false` |
+| `string` | Any text | — |
+| `number` | Any finite value accepted by `Number()` (`42`, `-3.5`, `1e3`, `0x10`). Rejects empty string, `abc`, `Infinity`, and `NaN`. | `"n" must be a number` |
+| `boolean` | `true`, `yes`, `on`, `1`, `false`, `no`, `off`, `0` (case-insensitive) | `"fast" must be true or false` |
 
-`validate` runs after conversion. You get a real `number` or `boolean`. Annotate the parameter to keep inference happy: `validate: (v: string) => …`. A thrown exception is not caught.
+`validate` runs after coercion and receives the typed value. Annotate its parameter explicitly (for example `validate: (v: string) => ...`) so TypeScript preserves inference. Exceptions thrown inside `validate` are not caught.
 
 ### Option syntax
 
-| Form | Meaning |
+| Syntax | Behavior |
 | --- | --- |
-| `--name value` | Long option. The next token is consumed as the value, whatever it looks like. |
-| `--name=value` | Inline value. Everything after the first `=` is the value, so `--q=a=b` gives `a=b`. |
-| `-l value`, `-l=value` | Short alias, declared with `short`. |
-| `--fast` | A boolean option with no inline value is set to `true`. It does not consume the next word. |
-| `--fast=false` | A boolean with an explicit value. |
-| `--` | Ends option parsing. Every later word is positional, even `--raw`. |
-| `"--raw"` | A quoted token is never an option. It is a positional word. |
+| `--name value` | Long option consuming the next token as its value. |
+| `--name=value` | Inline value (everything after the first `=`, so `--q=a=b` yields `a=b`). |
+| `-l value`, `-l=value` | Short alias declared via `short`. |
+| `--fast` | Boolean option without an inline value sets `true` and does not consume the next token. |
+| `--fast=false` | Boolean option with an explicit value. |
+| `--` | Stops option parsing; all subsequent tokens are treated as positional arguments. |
+| `"--raw"` | Quoted tokens are always treated as positional words, never options. |
 
-How the parser tells an option from a word:
+Parsing rules:
 
-- A token is an option only if it matches `-` or `--` followed by a character that is not a digit, whitespace or `-`. So `-5`, `-1.5` and `-` are plain words and negative numbers work as values (`--n -5` and `n=-5` also work).
-- Short options are single letters only. `-lfr` and combined flags like `-fx` are not supported. They are reported as `unknown option`.
-- There is no `--no-flag` form. Use `--flag=false`.
-- `--fast false` sets `fast` to `true` and then treats `false` as a positional word.
+- A token is treated as an option only if it starts with `-` or `--` followed by a character that is not a digit, whitespace, or `-`. Negative numbers (`-5`, `-1.5`) and bare `-` are treated as plain values.
+- Short options are single characters only. Combined flags (`-fx`) and attached values (`-lfr`) are not supported and report `unknown option`.
+- There is no `--no-flag` negation syntax; use `--flag=false`.
+- `--fast false` sets `fast` to `true` and treats `false` as a positional word.
 - Repeating an option keeps the last value.
-- Options and positionals may be mixed freely: `Hello -l fr World` gives `text = "Hello World"`.
+- Options and positional arguments can be freely interleaved (`Hello -l fr World` yields `text = "Hello World"`).
+- Positional arguments are filled in declaration order. A non-`rest` positional consumes one word; a `rest` positional joins all remaining positional words with single spaces, then coerces and validates once. Extra positional words report `unexpected argument "<word>"`.
 
-Positional rules: positionals are filled in declaration order. A non-`rest` positional takes exactly one word. A `rest` positional takes all remaining positional words joined with single spaces. The joined text is converted and validated once. A word with no positional left to take it is an error, `unexpected argument "x"`.
+## Query routing
 
-## How the adapter routes a query
+For each query, the adapter tokenizes the raw input and routes it through the command tree:
 
-For a query, the adapter tokenizes the raw text and routes it through the command tree. The first matching rule applies:
-
-| Situation | Example | Result |
+| Query state | Example | Result |
 | --- | --- | --- |
-| Empty or whitespace-only query | `` | One row per top-level command (title = name, subtitle = description). In hybrid mode your `search` rows follow them. |
-| The last word is a half-typed command name | `tr` | The matching commands as rows, with a parent prefix inside nested trees (`memo add`). In hybrid mode `search` is **not** called. |
-| The first word is not a command, and no command name starts with it | `nothing here` | Hybrid: `search` runs with the whole query. Command-only: a `COMMAND_NOT_FOUND` error row (`Unknown command "nothing"`, hint `try one of the commands below`) followed by the command list. |
-| The first word is a command | `translate Hi` | The rest is parsed against the command's `args`. See below. |
+| Empty or whitespace-only | `` | One row per top-level command (`title` = name, `subtitle` = description). In hybrid mode, rows from `search` follow. |
+| Last word is a prefix of a command name (no trailing space) | `tr` | Matching commands as rows, prefixed with parent path for nested commands (`memo add`). In hybrid mode, `search` is not called. |
+| First word matches no command and no prefix | `nothing here` | Hybrid mode: calls `search` with the full query. Command-only mode: renders a `COMMAND_NOT_FOUND` row (`Unknown command "nothing"`) followed by the command list. |
+| Exact command match | `translate Hi` | Remaining tokens are parsed against the command's `args` (see below). |
 
-Details:
+Routing nuances:
 
-- A word that exactly names a command is always a command, even with no trailing space. `memo` is the `memo` command with no arguments. `tr` is only a partial match, because it is not a full name.
-- The partial rule applies only while the user is typing the last word (no trailing space). `memo a` lists `memo add`. `memo a ` (with a space) goes to the `memo` command, and `a` is parsed as its argument.
-- A command whose arguments are free text can be hijacked by a prefix match inside its own subcommands. If `memo` has a subcommand `add`, then `memo a` offers `memo add`.
-- Hybrid mode never runs `search` for a half-typed command name. Typing `tr` shows `translate`, not free-text results for "tr".
+- An exact command match always resolves to that command, even without a trailing space (`memo` runs `memo`; `tr` is a partial match for `translate`).
+- Partial prefix matching only applies while typing the last token with no trailing space. `memo a` suggests `memo add`; `memo a ` (with a trailing space) routes to `memo` with `a` as an argument.
+- In hybrid mode, partial command matches take priority over free-text `search`. Choose command names that do not collide with common free-text prefixes.
 
-### What a found command produces
+### Command execution outcomes
 
-After the command is found, the remaining tokens are parsed (see [ParseResult](#parseresult)). The adapter then acts on the status:
+Once a command is matched, the remaining tokens are passed to `parseArgs` (see [ParseResult](#parseresult)):
 
-| Status | Condition | Rows |
+| Parse status | Condition | Output rows |
 | --- | --- | --- |
-| `invalid` | Any conversion, validation, unknown-option or unexpected-argument error | One row per error: title = message, subtitle = `path` plus ` --arg` when the error is about one argument (for example `translate --lang`). `search` and `suggest` are not called. |
-| `incomplete` | A required argument is missing, or an option has no value yet | If the command has subcommands and nothing was typed after its name: the subcommand list. Otherwise `suggest(...)` when defined. Otherwise one default row `path <firstMissing>` with the description as subtitle. |
-| `valid` | Everything parsed | `search(...)` when defined. Otherwise the subcommand list. A valid command with neither `search` nor subcommands yields no rows. |
+| `invalid` | Coercion, validation, unknown-option, or unexpected-argument error | One row per error (`title` = message, `subtitle` = `<path>` or `<path> --<arg>`). Neither `search` nor `suggest` runs. |
+| `incomplete` | Missing required argument, option waiting for value, or partial long option | Subcommand list if the command has subcommands and no trailing tokens; otherwise `suggest(...)` if defined; otherwise a single row `<path> <firstMissing>` with `description` as subtitle. |
+| `valid` | All required arguments present and valid | `search(...)` if defined; otherwise the subcommand list (or `[]` if there are no subcommands). |
 
-A command with subcommands and no `search` is therefore a pure grouping node. Typing its name lists its children.
+A command with `commands` and no `search` acts as a grouping node whose name lists its subcommands.
 
 ::: tip Empty query in hybrid mode
-On an empty query your `search` rows follow the command rows. Any answer shape works: sectioned answers are flattened, with each row's `section` set from its section title.
+On an empty query in hybrid mode, rows returned by your fallback `search` are appended after the command list. Any `SearchResult` shape works: sectioned results are flattened with each row's `section` set to its section title.
 :::
 
 ### Nested commands
 
-`commands` builds a tree. Routing walks as deep as the words match exact names. Only the deepest command's `args` are parsed, so arguments are not inherited from the parent. `path` is the chain of names.
+Nest commands via `commands`. Routing descends as far as exact names match. Only the matched leaf command's `args` are parsed (parent arguments are not inherited), and `path` contains the matched chain of names.
 
 ```ts
 const add = defineCommand({
@@ -189,41 +191,45 @@ const add = defineCommand({
   args: { text: { type: 'string', positional: true, required: true, rest: true } },
   search: ({ values }) => [row({ title: `Add ${values.text}` })],
 })
-const list = defineCommand({ name: 'list', search: () => [row({ title: 'All memos' })] })
-const memo = defineCommand({ name: 'memo', description: 'Memos', commands: [add, list] })
+const list = defineCommand({
+  name: 'list',
+  search: () => [row({ title: 'All memos' })],
+})
+const memo = defineCommand({
+  name: 'memo',
+  description: 'Memos',
+  commands: [add, list],
+})
 
-defineExtension({ name: 'memo', commands: [memo] })
+export default defineExtension({ name: 'memo', commands: [memo] })
 ```
 
 | Query | Result |
 | --- | --- |
 | `` | `memo` |
 | `memo` | `memo add`, `memo list` |
-| `memo a` | `memo add` (partial) |
+| `memo a` | `memo add` (partial match) |
 | `memo add Hello World` | `add.search` with `values.text = "Hello World"`, `path = ['memo', 'add']` |
-| `memo add` | default row `memo add <text>` (or `add.suggest`) |
-| `memo zzz` | `memo` has no args, so an error row `unexpected argument "zzz"` |
+| `memo add` | Default hint row `memo add <text>` (or `add.suggest`) |
+| `memo zzz` | Error row: `unexpected argument "zzz"` |
 
-## The tokenizer
+## Tokenizer
 
-`tokenize(input)` splits a query into tokens and never throws. It returns:
+`tokenize(input)` splits a query string into tokens and never throws:
 
-| Field | Meaning |
+| Field | Description |
 | --- | --- |
-| `tokens` | `{ value, start, end, quoted }[]`. `start` and `end` are offsets in UTF-16 code units of the raw input. `quoted` is true if any part of the token was quoted. |
-| `trailingSpace` | The query ends in whitespace outside a quote, so the last token is finished. |
-| `unclosedQuote` | A quote was opened and never closed. |
+| `tokens` | Array of `{ value, start, end, quoted }`. `start` and `end` are UTF-16 code-unit offsets; `quoted` is `true` if any part of the token was quoted. |
+| `trailingSpace` | `true` if the input ends with unquoted whitespace (indicating the last token is complete). |
+| `unclosedQuote` | `true` if a quote was opened and not closed. |
 
 Rules:
 
-- Tokens are separated by Unicode whitespace (`\s`), including full-width spaces.
-- `"…"` and `'…'` group words. The quotes are removed. Quotes may appear mid-word: `ab"c d"e` is one token `abc de`. An empty pair `""` produces an empty, quoted token.
-- Inside double quotes, `\` escapes the next character (`"say \"hi\""`). Inside single quotes a backslash is literal.
-- Outside quotes, `\` escapes the next character, so `a\ b` is one token. A trailing lone backslash is kept literally.
-- `--` is not special to the tokenizer. The parser handles it.
-- Unicode is untouched: `こんにちは 世界` gives two tokens.
-- An **unclosed quote** does not fail. The text typed so far becomes the last token, `unclosedQuote` is `true` and `trailingSpace` is `false`. The adapter treats it as unfinished typing. Since `parseArgs` ignores `unclosedQuote`, you only see the effect through `trailingSpace`.
-- Because a query ending in whitespace has `trailingSpace = true`, `a\ ` (escaped space at the end) also reports `true`. It is a harmless edge case.
+- Tokens are split on Unicode whitespace (`\s`), including full-width spaces.
+- `"..."` and `'...'` group words and are stripped from `value`. Quotes can appear mid-word (`ab"c d"e` produces `abc de`), and `""` produces an empty quoted token.
+- Backslash escapes the next character outside quotes (`a\ b` -> `a b`) and inside double quotes (`"say \"hi\""`). Inside single quotes, backslashes are literal. A trailing lone backslash is kept as-is.
+- `--` has no special meaning to `tokenize`; `parseArgs` handles it.
+- Unclosed quotes do not fail: the text so far becomes the final token with `unclosedQuote: true` and `trailingSpace: false`.
 
 ```ts
 import { tokenize } from '@dupin/framework'
@@ -236,7 +242,7 @@ tokenize('   ').tokens                               // []
 
 ## ParseResult
 
-`parseArgs(schema, tokens, trailingSpace = true)` returns one of three results.
+`parseArgs(schema, tokens, trailingSpace = true)` returns a discriminated union:
 
 ```ts
 type ParseResult<T> =
@@ -244,23 +250,25 @@ type ParseResult<T> =
   | { status: 'incomplete'; partial: Partial<T>; missing: string[] }
   | { status: 'invalid'; errors: ValidationError[] }
 
-interface ValidationError { code: FrameworkErrorCode; arg?: string; message: string }
+interface ValidationError {
+  code: FrameworkErrorCode
+  arg?: string
+  message: string
+}
 ```
 
-- **`valid`**: all required arguments are present. `values` includes defaults for omitted arguments.
-- **`incomplete`**: the user simply has not finished. This is never an error. It happens in three cases:
+- **`valid`:** All required arguments are present, with defaults filled in for omitted optional arguments.
+- **`incomplete`:** Input is unfinished rather than erroneous. Returned when:
   1. A required argument has no value and no default.
-  2. An option is the last token and has no value yet (`--lang`). The option's name is in `missing`.
-  3. The last token is a prefix of a real long option and has no trailing space (`--la` waits for `lang`). The prefix is not resolved. With a following word or a trailing space it becomes an `unknown option` error.
-- **`invalid`**: at least one error. `code` is always `INVALID_ARGUMENT`. Errors are collected, not thrown, and take priority over `incomplete`. The possible messages are `"x" must be a number`, `"x" must be true or false`, your `validate` message, `unknown option "--nope"` and `unexpected argument "x"`.
+  2. The last token is an option waiting for its value (`--lang`).
+  3. The last token is a prefix of a declared long option with no trailing space (`--la` for `lang`). Adding a trailing space or another word turns it into `unknown option`.
+- **`invalid`:** One or more errors were collected (`code` is always `'INVALID_ARGUMENT'`). `invalid` takes precedence over `incomplete`.
 
-Defaults are applied only when there are no errors. The `trailingSpace` flag matters only for the "still typing an option name" decision. It defaults to `true`, meaning "finished".
+Defaults are applied only when there are no errors. `validate` is skipped for bare boolean flags (`--fast`), since they assign `true` directly, but runs for explicit values (`--fast=yes`).
 
-`validate` is **not** run for a boolean flag given without a value (`--fast`), because that sets `true` directly. It is run for `--fast=yes`.
+## Standalone parsing and routing
 
-## Parsing and routing outside the adapter
-
-`tokenize` and `parseArgs` are exported from `@dupin/framework`, together with the types `ArgSchema`, `ArgSpec`, `ParseResult` and `ValidationError`. You can use them for your own parsing (for example inside an action):
+`tokenize`, `parseArgs`, and `route` (along with their types `Token`, `Tokenized`, `Route`, `ArgSchema`, `ArgSpec`, `ParseResult`, and `ValidationError`) are exported from `@dupin/framework` for standalone use or unit testing:
 
 ```ts
 import { parseArgs, tokenize } from '@dupin/framework'
@@ -277,61 +285,48 @@ const parse = (q: string) => {
   return parseArgs(args, t.tokens, t.trailingSpace)
 }
 
-parse('Hello World')            // { status: 'valid', values: { text: 'Hello World', lang: 'ja' } }
-parse('Hi --lang=de --fast -- --raw')
-                                // valid: { text: 'Hi --raw', lang: 'de', fast: true }
-parse('')                       // incomplete, missing: ['text']
-parse('Hello --lang')           // incomplete, missing: ['lang']
-parse('x --n abc')              // invalid: errors[0].arg === 'n'
+parse('Hello World')                 // { status: 'valid', values: { text: 'Hello World', lang: 'ja' } }
+parse('Hi --lang=de --fast -- --raw') // { status: 'valid', values: { text: 'Hi --raw', lang: 'de', fast: true } }
+parse('')                            // { status: 'incomplete', missing: ['text'], ... }
+parse('Hello --lang')                // { status: 'incomplete', missing: ['lang'], ... }
+parse('x --n abc')                   // { status: 'invalid', errors: [{ arg: 'n', ... }] }
 ```
-
-`route` and the `Token`, `Tokenized` and `Route` types are exported too, for tools that need the same routing as the adapter.
 
 ## Definition-time validation
 
-`defineCommand` throws a `FrameworkError` with code `INVALID_ARGUMENT` when the module loads, so mistakes fail fast in `dupin-fw build` and in tests:
+`defineCommand` throws `FrameworkError('INVALID_ARGUMENT')` at module load time for invalid definitions:
 
-| Check | Message |
+| Violation | Error message |
 | --- | --- |
-| Name does not match the name pattern (empty, leading `-`, whitespace, quote, backslash) | `invalid command name "-x"` |
-| Two subcommands share a name | `duplicate subcommand "list" in "a"` |
-| A `short` is not exactly one character, or two arguments in one command share a `short` | `invalid or duplicate short alias for "x"` |
+| Invalid command name (empty, leading `-`, whitespace, quotes, backslash) | `invalid command name "-x"` |
+| Duplicate subcommand name | `duplicate subcommand "list" in "a"` |
+| `short` is not a single character, or duplicate `short` within one command | `invalid or duplicate short alias for "x"` |
 
-Top-level command names are not checked for duplicates. The first one wins.
+Duplicate top-level command names are not checked; the first match wins.
 
 ## The `emptyQuery` manifest flag
 
-Dupin calls `search` with an empty query only if the manifest sets `emptyQuery: true`. Without it the command list never appears when the user has typed only the keyword. Set it in `package.json`:
+Dupin invokes `search` with an empty query only when `"emptyQuery": true` is set in `package.json`. Without it, typing the keyword alone does not show your command list:
 
 ```json
 { "dupin": { "keyword": "tr", "title": "Translator", "emptyQuery": true } }
 ```
 
-`manifestFromExtension(ext, init)` sets `emptyQuery: true` automatically when the extension has commands, unless `init.emptyQuery` says otherwise. `validateManifest` emits an `empty-query` warning when an extension with commands has no `emptyQuery: true`. The `dupin-fw` CLI does not edit a hand-written `package.json`.
+`manifestFromExtension` sets `emptyQuery: true` automatically when commands are present (unless overridden), and `validateManifest` emits an `empty-query` warning if it is missing.
 
-## Errors and how they surface
+## Error handling
 
-| Where | What happens |
+| Source | Behavior |
 | --- | --- |
-| Parse problems | Rows (see the table above). No exception is involved. |
-| Unknown command in command-only mode | One `COMMAND_NOT_FOUND` row followed by the command list. |
-| `FrameworkError` thrown inside `search` or `suggest` | Becomes one row: title = message (clipped to 500 UTF-8 bytes, whitespace collapsed), subtitle = `hint` when present. |
-| Any other error (including `row()`'s `RangeError` for oversized fields) | Propagates, and Dupin reports it. |
-| Using `sdk` with no `host` passed to `createAdapter` | `UNSUPPORTED_API` row. |
-
-`MISSING_ARGUMENT` is raised by `defineView`, `defineAction` and form payload checks, never by command parsing.
-
-## Dupin runtime constraints
-
-- Each `search` call runs in a fresh JavaScript engine. Module-level variables do not persist, so keep state in `storage` or preferences.
-- `search` has a 2-second budget. Slow network calls in `search` risk being cut off. Prefer `suggest` for guidance and keep valid-input handlers fast.
-- At most 50 rows, 256 KiB in total. Titles are one line of at most 512 bytes. `row()` checks this and throws a `RangeError` on violations.
-- QuickJS: no `TextEncoder`, timers, `console` or `Intl`. Do not use them in handlers or in `validate`.
-- Handlers run on every keystroke, so they must only read. Do writes in actions.
+| Argument parse errors | Rendered as error rows; no exception is thrown. |
+| Unknown command (command-only mode) | One `COMMAND_NOT_FOUND` row followed by the command list. |
+| `FrameworkError` thrown in `search` or `suggest` | Rendered as one error row (title clipped to 500 UTF-8 bytes, subtitle from `hint`). |
+| Any other error (including `RangeError` from `row()`) | Propagates to Dupin. |
+| Accessing `sdk` without `{ host }` | Rendered as an `UNSUPPORTED_API` row. |
 
 ## Testing commands
 
-`createTestClient` runs the real adapter against a mock host. `client.search(q)` returns rows with sections flattened, and `client.searchRaw(q)` returns the answer as-is. This is `examples/translator/tests/extension.test.ts`:
+Test command routing, suggestions, and validation through `createTestClient`:
 
 ```ts
 import { expect, test } from 'bun:test'
@@ -344,7 +339,7 @@ const http = {
   },
 }
 
-test('valid, incomplete and invalid input', async () => {
+test('handles valid, incomplete, and invalid input', async () => {
   const client = createTestClient(extension, { http })
   expect((await client.search('translate Hello World'))[0]?.title).toBe('こんにちは世界')
   expect((await client.search('translate'))[0]?.title).toBe('translate <text>')
@@ -353,23 +348,20 @@ test('valid, incomplete and invalid input', async () => {
 })
 ```
 
-Pass `preferences` to `createTestClient` to test preference-dependent behaviour. `client.host.requests` records HTTP calls, which lets you assert that incomplete and invalid input did not hit the network. For finer-grained tests, call `tokenize` and `parseArgs` directly (see `tests/unit/command.test.ts`). The test client does not read your manifest, so it shows the command list on an empty query regardless of `emptyQuery`.
+Check `client.host.requests` to verify that incomplete and invalid queries do not trigger network or `exec` calls. Note that `createTestClient` does not read `package.json`, so `client.search('')` returns the command list regardless of `emptyQuery`.
 
-## Gotchas
+## Constraints and pitfalls
 
-- `search` is the "valid" handler and `suggest` is the "unfinished" handler. `suggest` has no `values`.
-- `prefs` in command handlers is raw. Use `definePreferences(...).parse(prefs)`.
-- `--flag value` does not set a boolean to `value`. Write `--flag=false`.
-- Negative numbers work (`-5`). Quoted words are never options. After `--` nothing is.
-- Add `as const` to a schema you pass to standalone `parseArgs` so literal types are kept (`defineCommand` already does this).
-- A required argument with a `default` can never be missing. The default fills it.
-- `description` on an argument is currently documentation only.
-- In hybrid mode a half-typed command name hides free-text results. Choose command names that do not collide with common search words.
-- Empty-query `search` must return an array in hybrid mode (see the warning above).
+- **2-second search budget:** `search` runs on every keystroke and must stay read-only and fast. Use `suggest` for guidance and avoid network calls on incomplete input. See [Concepts](concepts.md#dupin-runtime-constraints-at-a-glance) for general QuickJS constraints.
+- **Raw `prefs`:** Command handlers receive raw `prefs`; call `preferences.parse(prefs)`.
+- **Boolean flags:** `--flag false` sets `flag` to `true` and treats `false` as a positional argument; use `--flag=false`.
+- **Standalone `parseArgs`:** Add `as const` to schemas passed directly to `parseArgs` so literal types are preserved (`defineCommand` handles this automatically).
+- **Required with default:** An argument with both `required: true` and `default` is never reported as missing.
+- **Hybrid prefix collisions:** In hybrid mode, a partial command name suppresses fallback `search` results.
 
 ## See also
 
-- [Actions](actions.md) for running side effects from rows
-- [Views and forms](views-and-forms.md) for pages opened from rows
-- [Testing](testing.md) for the full test client
-- [API overview](api.md)
+- [Actions](actions.md)
+- [Views and Forms](views-and-forms.md)
+- [Testing](testing.md)
+- [API Reference](api.md)

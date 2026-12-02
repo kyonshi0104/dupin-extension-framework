@@ -1,46 +1,32 @@
 # Performance
 
-Measured on macOS (Apple silicon), Bun 1.4.5, Dupin 0.1.0, one machine. Numbers vary run to run (see the noise note);
-treat them as orders of magnitude. Reproduce with `bun run bench` and the commands below.
+Measured on macOS (Apple silicon) with Bun 1.4.5 and Dupin 0.1.0 on a single machine. Numbers vary across runs; treat them as orders of magnitude. Reproduce the in-process benchmark with `bun run bench`.
 
 ## On the Dupin runtime
 
-Dupin evaluates a fresh engine for every call, so per-query cost is dominated by loading the bundle. Measured with
-`/usr/bin/time -l dupin ext run <dir> --query "the quick brown fox jumps over the lazy dog"`: 60 runs per extension
-after a warm-up, the two extensions interleaved to reduce drift. Each run also starts the extension host, so the absolute
-time is mostly process start.
+Because Dupin starts a fresh QuickJS engine for every call, per-query latency is dominated by loading and evaluating the bundle. Measured via `/usr/bin/time -l dupin ext run <dir> --query "the quick brown fox jumps over the lazy dog"` with 60 interleaved runs per extension after warm-up (absolute times include extension host process startup):
 
-| Extension | bundle | median | p95 | peak RSS (median) |
+| Extension | Bundle | Median | p95 | Peak RSS (median) |
 | --- | ---: | ---: | ---: | ---: |
-| raw SDK word-count (`word-count-js`) | 0.2 KB | 26.4 ms | 29.9 ms | 18.6 MiB |
-| framework word-count (migrated) | 4.6 KB min | 27.5 ms | 29.4 ms | 19.1 MiB |
-| **difference** | | **+1.1 ms** | **−0.5 ms** | **+0.5 MiB** |
+| Raw SDK word-count (`word-count-js`) | 0.2 KB | 26.4 ms | 29.9 ms | 18.6 MiB |
+| Framework word-count (migrated) | 4.6 KB min | 27.5 ms | 29.4 ms | 19.1 MiB |
+| **Difference** | | **+1.1 ms** | **−0.5 ms** | **+0.5 MiB** |
 
-**Rigorous run** (300 interleaved runs per extension after a warm-up, bootstrap 95% confidence intervals of the
-difference; the 60-run table above is the earlier, coarser measurement):
+**Extended run** (300 interleaved runs per extension after warm-up, with bootstrap 95% confidence intervals for the difference):
 
-| | raw SDK | framework | difference (95% CI) |
-| --- | ---: | ---: | ---: |
-| median | 25.55 ms | 26.44 ms | **+0.88 ms** (+0.65 to +1.19) |
+| Metric | Raw SDK | Framework | Difference (95% CI) |
+| --- | ---: | ---: | --- |
+| Median | 25.55 ms | 26.44 ms | **+0.88 ms** (+0.65 to +1.19) |
 | p95 | 33.70 ms | 37.24 ms | +3.55 ms (−6.57 to +9.69) |
 
-The cost on the cold, per-call path is about **0.9 ms at the median**, which is inside the original +1 ms budget only
-barely and only at the median. **The p95 target is not demonstrated:** tail latency on this machine varies by several
-milliseconds between runs, so the p95 difference has a confidence interval roughly ±8 ms wide and neither confirms nor
-rules out +1 ms. The overhead is the compile and evaluation of the bundled framework code, which is why the bundle only
-contains what the extension uses (commands, for instance, are bundled only by extensions that define a command). The peak
-RSS above is of the `dupin ext run` process.
+Cold per-call overhead is approximately **+0.9 ms at the median**. **The p95 target is not demonstrated:** run-to-run tail latency variance produces a ±8 ms confidence interval, which neither confirms nor rules out a +1 ms p95 difference. Overhead comes primarily from compiling and evaluating the bundled framework code, which is why unused subsystems (such as command parsing) are tree-shaken out.
 
-**Extension host memory** (sampled with `ps` while `dupin ext run` executed, 40 runs each; the `--extension-host` process was
-seen in every run): raw SDK word-count 105.3 MiB median, framework word-count 106.8 MiB, so about **+1.5 MiB**.
+**Extension host memory:** Sampled with `ps` during `dupin ext run` (40 runs each): raw SDK `word-count` 105.3 MiB median vs. framework `word-count` 106.8 MiB median (about **+1.5 MiB**).
 
 ## In-process (Bun, warm)
 
-`bun run bench`: adapter overhead around a word-count `search`, 20,000 calls — about **0.25 µs** at p50 and p95 over
-calling the same logic directly. Parsing a typical command line (`tokenize` + `parseArgs`) stays under 1 ms at p95
-(asserted in `tests/unit/tooling.test.ts`).
+`bun run bench` measures adapter overhead around a word-count `search` over 20,000 calls: approximately **0.25 µs** at p50 and p95 compared to calling the function directly. Command parsing (`tokenize` + `parseArgs`) stays well under 1 ms at p95 (asserted in `tests/unit/tooling.test.ts`).
 
 ## Bundle size
 
-The whole public runtime API minified is under 30 KiB (asserted in `tests/unit/tooling.test.ts`). Example bundles are
-4.6–11 KB minified.
+The entire public runtime API minifies to under 30 KiB (enforced by `tests/unit/tooling.test.ts`). Example extension bundles range from 4.6 KB to 11 KB minified.
