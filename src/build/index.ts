@@ -29,7 +29,20 @@ export async function buildExtension(options: BuildOptions): Promise<BuildResult
   const fail = (code: string, message: string, hint?: string) =>
     diagnostics.push({ severity: 'error', code, message, ...(hint && { hint }) })
 
+  const builtins = new Set<string>()
   const result = await Bun.build({
+    plugins: [
+      {
+        name: 'dupin:no-node-builtins',
+        setup(build) {
+          build.onResolve({ filter: NODE_BUILTIN }, (args) => {
+            builtins.add(args.path)
+            return { path: args.path, namespace: 'dupin-blocked' }
+          })
+          build.onLoad({ filter: /.*/, namespace: 'dupin-blocked' }, () => ({ contents: 'export default {}', loader: 'js' }))
+        },
+      },
+    ],
     entrypoints: [options.entry],
     target: 'browser',
     format: 'esm',
@@ -46,6 +59,10 @@ export async function buildExtension(options: BuildOptions): Promise<BuildResult
     for (const log of result?.logs ?? []) fail('build-failed', String(log.message))
     return { ok: false, outfile: options.outfile, bytes: 0, exports: [], diagnostics }
   }
+  for (const path of builtins) {
+    fail('node-builtin', `the bundle imports Node built-in "${path}"`, 'Dupin extensions have no Node APIs; use the host services')
+  }
+  if (builtins.size) return { ok: false, outfile: options.outfile, bytes: 0, exports: [], diagnostics }
   const output = result.outputs.find((o) => o.kind === 'entry-point')
   if (!output) {
     fail('no-output', 'the bundler produced no entry module')
