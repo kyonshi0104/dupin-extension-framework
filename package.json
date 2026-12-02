@@ -12,7 +12,8 @@
     ".": "./src/index.ts",
     "./testing": "./src/testing/index.ts",
     "./build": "./src/build/index.ts",
-    "./manifest": "./src/manifest/index.ts"
+    "./manifest": "./src/manifest/index.ts",
+    "./cli": "./src/cli/main.ts"
   },
   "scripts": {
     "test": "bun test",
@@ -22,5 +23,8 @@
   "devDependencies": {
     "@types/bun": "latest",
     "typescript": "^5.9.0"
+  },
+  "bin": {
+    "dupin-fw": "./src/cli/main.ts"
   }
 }

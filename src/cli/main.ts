@@ -1,0 +1,162 @@
+#!/usr/bin/env bun
+import { existsSync, watch } from 'node:fs'
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { basename, join, resolve } from 'node:path'
+import { buildExtension } from '../build/index.ts'
+import { validateManifest, type Diagnostic } from '../manifest/index.ts'
+
+const HELP = `dupin-fw <command> [dir]
+
+  create <dir>   scaffold a new extension package
+  build  [dir]   bundle "source" into "dupin.main"
+  check  [dir]   build, then validate package.json and the entry's exports
+  dev    [dir]   rebuild on every change under src/
+  types  [dir]   refresh dupin.d.ts
+  test   [dir]   run bun test in the package
+`
+
+const vendorTypes = join(import.meta.dir, '../../vendor/dupin.d.ts')
+
+interface Pkg {
+  name?: string
+  source?: string
+  dupin?: { main?: string }
+  [key: string]: unknown
+}
+
+async function readPackage(dir: string): Promise<Pkg> {
+  return JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')) as Pkg
+}
+
+function print(diagnostics: readonly Diagnostic[]): void {
+  for (const d of diagnostics) {
+    const where = d.field ? ` (${d.field})` : ''
+    console.error(`${d.severity === 'error' ? 'error' : 'warn '} ${d.code}: ${d.message}${where}${d.hint ? `\n       hint: ${d.hint}` : ''}`)
+  }
+}
+
+async function build(dir: string, minify = false) {
+  const pkg = await readPackage(dir)
+  const source = pkg.source ?? 'src/main.ts'
+  const outfile = join(dir, pkg.dupin?.main ?? 'dist/main.js')
+  const result = await buildExtension({ entry: join(dir, source), outfile, minify })
+  return { pkg, result }
+}
+
+async function create(dir: string): Promise<number> {
+  const name = basename(resolve(dir)).toLowerCase().replace(/[^a-z0-9-]+/g, '-').slice(0, 64) || 'my-extension'
+  if (existsSync(join(dir, 'package.json'))) {
+    console.error(`${dir}/package.json already exists`)
+    return 1
+  }
+  await mkdir(join(dir, 'src'), { recursive: true })
+  await mkdir(join(dir, 'tests'), { recursive: true })
+  const write = (file: string, text: string) => writeFile(join(dir, file), text)
+  await write('package.json', JSON.stringify({
+    name,
+    version: '0.1.0',
+    type: 'module',
+    keywords: ['dupin-extension'],
+    source: 'src/main.ts',
+    scripts: { build: 'dupin-fw build', check: 'dupin-fw check', test: 'bun test', typecheck: 'tsc --noEmit' },
+    dependencies: { '@dupin/framework': 'latest' },
+    devDependencies: { '@types/bun': 'latest', typescript: '^5.9.0' },
+    dupin: { title: name, keyword: name.slice(0, 8), main: 'dist/main.js', emptyQuery: true },
+  }, null, 2) + '\n')
+  await write('src/extension.ts', `import { defineExtension, row } from '@dupin/framework'
+
+export default defineExtension({
+  name: '${name}',
+  search({ query }) {
+    return [row({ title: query ? \`Hello, \${query}!\` : 'Type something', text: query })]
+  },
+})
+`)
+  await write('src/main.ts', `import * as host from 'dupin'
+import { createAdapter } from '@dupin/framework'
+import extension from './extension.ts'
+
+const adapter = createAdapter(extension, { host })
+
+export const search = adapter.search
+`)
+  await write('tests/extension.test.ts', `import { expect, test } from 'bun:test'
+import { createTestClient } from '@dupin/framework/testing'
+import extension from '../src/extension.ts'
+
+test('greets the query', async () => {
+  const client = createTestClient(extension)
+  expect((await client.search('Dupin'))[0]?.title).toBe('Hello, Dupin!')
+})
+`)
+  await write('tsconfig.json', JSON.stringify({
+    compilerOptions: { target: 'ES2023', lib: ['ES2023'], module: 'ESNext', moduleResolution: 'bundler', types: ['bun'], strict: true, verbatimModuleSyntax: true, erasableSyntaxOnly: true, allowImportingTsExtensions: true, noEmit: true, skipLibCheck: true },
+    include: ['src', 'tests', 'dupin.d.ts'],
+  }, null, 2) + '\n')
+  await copyFile(vendorTypes, join(dir, 'dupin.d.ts'))
+  console.log(`created ${dir}\n  cd ${dir} && bun install && bun run build`)
+  return 0
+}
+
+async function check(dir: string): Promise<number> {
+  const { pkg, result } = await build(dir)
+  print(result.diagnostics)
+  if (!result.ok) return 1
+  const diagnostics = validateManifest(pkg, {
+    exports: result.exports,
+    exists: (path) => existsSync(join(dir, path)),
+  })
+  print(diagnostics)
+  const errors = diagnostics.filter((d) => d.severity === 'error').length
+  console.log(`${errors ? 'FAIL' : 'ok'}: ${result.bytes} bytes, exports: ${result.exports.join(', ') || 'none'}`)
+  return errors ? 1 : 0
+}
+
+async function dev(dir: string): Promise<number> {
+  const run = async () => {
+    const { result } = await build(dir)
+    print(result.diagnostics)
+    console.log(result.ok ? `built ${result.bytes} bytes` : 'build failed; keeping the previous output')
+  }
+  await run()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  watch(join(dir, 'src'), { recursive: true }, () => {
+    clearTimeout(timer)
+    timer = setTimeout(run, 100)
+  })
+  console.log('watching src/ — Ctrl+C to stop')
+  await new Promise(() => {})
+  return 0
+}
+
+export async function main(argv: string[]): Promise<number> {
+  const [command, arg] = argv
+  const dir = resolve(arg ?? '.')
+  switch (command) {
+    case 'create':
+      return arg ? create(arg) : (console.error(HELP), 1)
+    case 'build': {
+      const { result } = await build(dir, true)
+      print(result.diagnostics)
+      if (result.ok) console.log(`built ${result.outfile} (${result.bytes} bytes)`)
+      return result.ok ? 0 : 1
+    }
+    case 'check':
+      return check(dir)
+    case 'dev':
+      return dev(dir)
+    case 'types':
+      await copyFile(vendorTypes, join(dir, 'dupin.d.ts'))
+      console.log('updated dupin.d.ts')
+      return 0
+    case 'test': {
+      const proc = Bun.spawn(['bun', 'test'], { cwd: dir, stdio: ['inherit', 'inherit', 'inherit'] })
+      return proc.exited
+    }
+    default:
+      console.log(HELP)
+      return command ? 1 : 0
+  }
+}
+
+if (import.meta.main) process.exit(await main(process.argv.slice(2)))

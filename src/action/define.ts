@@ -1,6 +1,7 @@
 import type { Action, ActionContext, ActionEffect, Json, Preferences } from 'dupin'
 import type { DupinSDK } from '../core/context.ts'
 import { FrameworkError } from '../core/errors.ts'
+import { byteLength } from '../core/utf8.ts'
 import { parseInput, type InferInput, type InferPayload, type Schema } from '../schema/index.ts'
 
 const NAME = /^[A-Za-z0-9_$]{1,64}$/
@@ -44,7 +45,7 @@ export function assertName(name: string, what: string): void {
 }
 
 export function assertSize(value: unknown, bytes: number, id: string): void {
-  if (new TextEncoder().encode(JSON.stringify(value)).length > bytes) {
+  if (byteLength(JSON.stringify(value)) > bytes) {
     throw new FrameworkError('INVALID_PAYLOAD', `payload of "${id}" exceeds ${bytes} bytes`, { id })
   }
 }

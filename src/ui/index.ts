@@ -1,10 +1,9 @@
 import type { Action, ActionEffect, Item } from 'dupin'
-
-const encoder = new TextEncoder()
+import { byteLength } from '../core/utf8.ts'
 
 function limit(field: string, value: string | undefined, bytes: number, oneLine = false): void {
   if (value === undefined) return
-  if (encoder.encode(value).length > bytes) throw new RangeError(`row.${field} exceeds ${bytes} bytes`)
+  if (byteLength(value) > bytes) throw new RangeError(`row.${field} exceeds ${bytes} bytes`)
   if (oneLine && /[\r\n]/.test(value)) throw new RangeError(`row.${field} must be a single line`)
 }
 
