@@ -6,11 +6,14 @@ hero:
   tagline: A thin layer over the Dupin extension SDK. Simple extensions stay simple; payloads, views and forms stay typed.
   actions:
     - theme: brand
+      text: Quick start
+      link: /quick-start
+    - theme: alt
+      text: Concepts
+      link: /concepts
+    - theme: alt
       text: API
       link: /api
-    - theme: alt
-      text: Testing without Dupin
-      link: /testing
 features:
   - title: Typed actions
     details: defineAction().with(payload) turns a typed payload into the serializable row action Dupin runs, and validates it again at run time.
@@ -25,24 +28,9 @@ features:
 ## Quick start
 
 ```sh
-# the package is not on npm yet: run the CLI from a clone of the repository
+git clone https://github.com/tanahiro2010/dupin-extension-framework && cd dupin-extension-framework && bun install
 bun src/cli/main.ts create ../my-extension --template basic   # or: command, memo
-cd ../my-extension && bun install
-bun test            # no Dupin needed
-bun run check       # bundle and validate package.json
+cd ../my-extension && bun install && bun test
 ```
 
-```ts
-// src/extension.ts
-import { defineExtension, row } from '@dupin/framework'
-
-export default defineExtension({
-  name: 'word-count',
-  search({ query }) {
-    const count = query ? query.split(/\s+/u).length : 0
-    return [row({ title: `${count} words`, text: String(count) })]
-  },
-})
-```
-
-`dupin-fw build` generates the entry module Dupin loads, so there is no boilerplate file.
+The [Quick start](quick-start) page walks through building, checking and running the result in Dupin.

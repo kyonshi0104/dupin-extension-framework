@@ -10,23 +10,42 @@ export default defineConfig({
   ignoreDeadLinks: [/^\.\.?\//, /^\/?(examples|migrations)\//],
   themeConfig: {
     nav: [
-      { text: 'Guide', link: '/api' },
-      { text: 'Testing', link: '/testing' },
-      { text: 'Migration', link: '/migration' },
+      { text: 'Quick start', link: '/quick-start' },
+      { text: 'Guide', link: '/concepts' },
+      { text: 'API', link: '/api' },
       { text: 'GitHub', link: 'https://github.com/tanahiro2010/dupin-extension-framework' },
     ],
     sidebar: [
       {
-        text: 'Guide',
+        text: 'Start',
         items: [
-          { text: 'API', link: '/api' },
+          { text: 'Quick start', link: '/quick-start' },
+          { text: 'Concepts', link: '/concepts' },
+        ],
+      },
+      {
+        text: 'Building an extension',
+        items: [
+          { text: 'Actions', link: '/actions' },
+          { text: 'Commands', link: '/commands' },
+          { text: 'Views and forms', link: '/views-and-forms' },
+          { text: 'Preferences, storage, catalog', link: '/preferences-storage-catalog' },
+          { text: 'Middleware and plugins', link: '/middleware-and-plugins' },
+        ],
+      },
+      {
+        text: 'Tooling',
+        items: [
+          { text: 'Manifest and build', link: '/manifest-and-build' },
+          { text: 'CLI', link: '/cli' },
           { text: 'Testing', link: '/testing' },
-          { text: 'Migrating a raw-SDK extension', link: '/migration' },
+          { text: 'Migration', link: '/migration' },
         ],
       },
       {
         text: 'Reference',
         items: [
+          { text: 'API', link: '/api' },
           { text: 'Compatibility', link: '/compatibility' },
           { text: 'Design notes', link: '/design' },
         ],

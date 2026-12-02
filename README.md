@@ -26,6 +26,8 @@ default-exports a `defineExtension()` result. Any other file name is bundled as 
 
 ## Quick start
 
+The full walkthrough is on the [Quick start page](https://tanahiro2010.github.io/dupin-extension-framework/quick-start). In short:
+
 ```sh
 # the package is not on npm yet: run the CLI from a clone of this repository
 git clone https://github.com/tanahiro2010/dupin-extension-framework && cd dupin-extension-framework && bun install
