@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>compatibility · @dupin/framework</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;display:flex;min-height:100vh;color:#1d1d1f}
+nav{width:200px;padding:24px;background:#f5f5f7;display:flex;flex-direction:column;gap:8px;text-transform:capitalize}
+nav a{color:#0a58ca;text-decoration:none}main{max-width:820px;padding:24px 40px}
+pre{background:#f5f5f7;padding:12px;overflow:auto;border-radius:6px}code{font-family:ui-monospace,monospace;font-size:.9em}
+table{border-collapse:collapse}td,th{border:1px solid #d2d2d7;padding:4px 10px}</style><nav><strong>@dupin/framework</strong><a href="index.html">Overview</a><a href="api.html">api</a><a href="compatibility.html">compatibility</a><a href="design.html">design</a><a href="migration-report.html">migration report</a><a href="migration.html">migration</a><a href="performance.html">performance</a><a href="testing.html">testing</a></nav><main><h1>Compatibility</h1>
+<table>
+<thead>
+<tr><th>Framework</th><th>Dupin</th><th>SDK apiVersion</th><th>Verified with</th></tr>
+</thead>
+<tbody>
+<tr><td>0.1.x</td><td>0.1.x</td><td>5</td><td><code>dupin ext check</code> and <code>dupin ext test</code> on all examples (macOS)</td></tr>
+</tbody>
+</table>
+<p>The framework consumes only the documented SDK. SDK types are vendored in <code>vendor/dupin.d.ts</code>
+(<code>bun run sync-sdk</code> refreshes them). Dupin runs extensions on macOS only.</p>
+<h2>Not supported by Dupin (so not exposed)</h2>
+<ul>
+<li><code>AbortSignal</code>, timers, debounce, <code>console</code>, <code>Intl</code>, <code>TextEncoder</code> — absent from the extension runtime.</li>
+<li>String and secret preferences — Dupin has <code>checkbox</code>, <code>select</code>, <code>number</code>. Keep secrets out of preferences.</li>
+<li>In-memory state across calls — every call runs in a fresh engine; use <code>state</code>, <code>cursor</code> or <code>storage</code>.</li>
+<li>Manifest generation of capabilities from usage — permissions are declared and consented to explicitly; <code>validateManifest</code> only checks consistency.</li>
+</ul>
+</main>

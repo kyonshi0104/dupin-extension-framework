@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>design · @dupin/framework</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;display:flex;min-height:100vh;color:#1d1d1f}
+nav{width:200px;padding:24px;background:#f5f5f7;display:flex;flex-direction:column;gap:8px;text-transform:capitalize}
+nav a{color:#0a58ca;text-decoration:none}main{max-width:820px;padding:24px 40px}
+pre{background:#f5f5f7;padding:12px;overflow:auto;border-radius:6px}code{font-family:ui-monospace,monospace;font-size:.9em}
+table{border-collapse:collapse}td,th{border:1px solid #d2d2d7;padding:4px 10px}</style><nav><strong>@dupin/framework</strong><a href="index.html">Overview</a><a href="api.html">api</a><a href="compatibility.html">compatibility</a><a href="design.html">design</a><a href="migration-report.html">migration report</a><a href="migration.html">migration</a><a href="performance.html">performance</a><a href="testing.html">testing</a></nav><main><h1>Design notes</h1>
+<p>Constraints taken from the Dupin runtime (apiVersion 5) that shape the framework:</p>
+<ul>
+<li>Every call runs in a fresh engine. Module state is not shared; state travels through <code>ctx.state</code>, <code>cursor</code> and <code>storage</code>.</li>
+<li><code>run</code> actions are an <code>actions</code> property name (<code>[A-Za-z0-9_$]{1,64}</code>) plus JSON <code>data</code> (4KiB). <code>action.with(payload)</code> therefore serializes to <code>{ run, data }</code> and never carries a function.</li>
+<li>The entry module uses named exports (<code>search</code>, <code>items</code>, <code>views</code>, <code>actions</code>, <code>events</code>, <code>filters</code>), never <code>default</code>. <code>createAdapter</code> produces them.</li>
+<li><code>SearchContext</code> is <code>{ limit }</code>. There is no AbortSignal, timer or console, so the framework does not expose <code>signal</code> or <code>logger</code>.</li>
+<li>Capabilities are declared statically in <code>package.json</code>; the framework does not grant or infer them.</li>
+<li>Bundles must be a single ESM file with only <code>dupin</code> external and no Node built-ins. <code>bun build --target=browser --format=esm --external dupin</code> is verified to keep named exports.</li>
+</ul>
+<h2>Decisions on the spec's open questions</h2>
+<ul>
+<li><strong>Schema</strong>: a small built-in schema (<code>string</code>/<code>number</code>/<code>boolean</code>, <code>required</code>, <code>default</code>) instead of Standard Schema. Payloads are 4 KiB JSON, so a validator library would cost more bytes than the whole framework. Revisit if users need richer types.</li>
+<li><strong>Query parser</strong>: custom, about 150 lines; Gunshi/Commander parsers have no notion of unfinished input.</li>
+<li><strong>Distribution</strong>: an independent package; <code>dupin-fw</code> complements <code>dupin ext</code> (it uses Bun to bundle, <code>dupin ext build</code> uses Rolldown; both emit the same single-ESM shape).</li>
+<li><strong>Action IDs</strong>: the action name is the ID and must be unique per extension; duplicates throw <code>DUPLICATE_ACTION</code> at adapter creation.</li>
+<li><strong>Context</strong>: <code>logger</code> and <code>signal</code> from spec section 9 are not exposed because the runtime offers neither. <code>sdk</code> is the explicit <code>host</code> module.</li>
+<li><strong>Plugin context</strong> is typed in <code>search</code> only; commands, actions and views receive the merged fields at runtime.</li>
+<li><strong>Bundle size</strong>: the whole public runtime API minifies to under 30 KiB (enforced in <code>tests/unit/tooling.test.ts</code>).</li>
+</ul>
+</main>

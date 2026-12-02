@@ -48,7 +48,7 @@ bun run check       # bundle + validate package.json
 | Composition | `defineMiddleware`, `definePlugin` (typed context) |
 | Tooling | `@dupin/framework/testing`, `/build`, `/manifest` |
 
-See [docs/api.md](docs/api.md), [docs/testing.md](docs/testing.md), [docs/migration.md](docs/migration.md),
+Documentation site (VitePress): https://tanahiro2010.github.io/dupin-extension-framework/ — source in [docs/](docs). See [docs/api.md](docs/api.md), [docs/testing.md](docs/testing.md), [docs/migration.md](docs/migration.md),
 [docs/compatibility.md](docs/compatibility.md) and [docs/design.md](docs/design.md). Working references
 live in [`examples/`](examples): `word-count`, `qr`, `translator`, `memo`, `proc`. Four existing Dupin extensions were ported and verified against their original fixtures: see [docs/migration-report.md](docs/migration-report.md); measurements are in [docs/performance.md](docs/performance.md).
 
@@ -58,5 +58,5 @@ live in [`examples/`](examples): `word-count`, `qr`, `translator`, `memo`, `proc
 bun install
 bun run typecheck && bun test
 bun run test:contract   # builds examples and migrations and runs them through the real `dupin ext check/test`
-bun run docs:build      # static documentation site into site/
+bun run docs:dev        # VitePress dev server (docs:build for the static site)
 ```

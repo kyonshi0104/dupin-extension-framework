@@ -1,0 +1,62 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Overview · @dupin/framework</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;display:flex;min-height:100vh;color:#1d1d1f}
+nav{width:200px;padding:24px;background:#f5f5f7;display:flex;flex-direction:column;gap:8px;text-transform:capitalize}
+nav a{color:#0a58ca;text-decoration:none}main{max-width:820px;padding:24px 40px}
+pre{background:#f5f5f7;padding:12px;overflow:auto;border-radius:6px}code{font-family:ui-monospace,monospace;font-size:.9em}
+table{border-collapse:collapse}td,th{border:1px solid #d2d2d7;padding:4px 10px}</style><nav><strong>@dupin/framework</strong><a href="index.html">Overview</a><a href="api.html">api</a><a href="compatibility.html">compatibility</a><a href="design.html">design</a><a href="migration-report.html">migration report</a><a href="migration.html">migration</a><a href="performance.html">performance</a><a href="testing.html">testing</a></nav><main><h1>@dupin/framework</h1>
+<p>A declarative, type-safe framework for <a href="https://dupin.app">Dupin</a> extensions. It sits on top of the
+existing extension SDK (apiVersion 5) and compiles to the plain <code>search</code> / <code>actions</code> / <code>views</code> / <code>items</code>
+exports Dupin loads. Nothing in Dupin Core changes, and you can drop back to the raw SDK at any point
+(<code>sdk</code>, <code>native</code>).</p>
+<pre><code class="language-ts">// src/extension.ts
+import { defineExtension, row } from '@dupin/framework'
+
+export default defineExtension({
+  name: 'word-count',
+  search({ query }) {
+    const count = query ? query.split(/\s+/u).length : 0
+    return [row({ title: `${count} words`, text: String(count) })]
+  },
+})
+</code></pre>
+<pre><code class="language-ts">// src/main.ts — the only file that touches the `dupin` module
+import * as host from 'dupin'
+import { createAdapter } from '@dupin/framework'
+import extension from './extension.ts'
+
+const adapter = createAdapter(extension, { host })
+export const search = adapter.search
+</code></pre>
+<h2>Quick start</h2>
+<pre><code class="language-sh">bunx dupin-fw create my-extension --template basic   # or: command, memo
+cd my-extension &amp;&amp; bun install
+bun test            # no Dupin needed
+bun run check       # bundle + validate package.json
+</code></pre>
+<p><code>dupin-fw</code> commands: <code>create</code>, <code>build</code>, <code>check</code>, <code>dev</code>, <code>types</code>, <code>test</code>. The bundle is one ESM file
+(<code>dist/main.js</code>) — commit it, Dupin installs from Git without building.</p>
+<h2>What you get</h2>
+<table>
+<thead>
+<tr><th>Piece</th><th>API</th></tr>
+</thead>
+<tbody>
+<tr><td>Definition</td><td><code>defineExtension</code>, <code>createAdapter</code></td></tr>
+<tr><td>Rows &amp; effects</td><td><code>row</code>, <code>section</code>, <code>action.copy/paste/open/reveal</code>, <code>toast</code>, <code>hide</code>, <code>pop</code></td></tr>
+<tr><td>Typed actions</td><td><code>defineAction</code> → <code>action.with(payload)</code>; payloads are validated at runtime</td></tr>
+<tr><td>Commands</td><td><code>defineCommand</code> — positionals, <code>--long</code>/<code>-s</code>, rest args, subcommands, <code>suggest</code> for unfinished input</td></tr>
+<tr><td>Views &amp; forms</td><td><code>defineView</code> (<code>push</code>/<code>effect</code>), <code>defineForm</code> (typed values, <code>fieldErrors</code>)</td></tr>
+<tr><td>State</td><td><code>definePreferences</code>, <code>defineStorage&lt;T&gt;()</code>, <code>defineCatalog</code></td></tr>
+<tr><td>Composition</td><td><code>defineMiddleware</code>, <code>definePlugin</code> (typed context)</td></tr>
+<tr><td>Tooling</td><td><code>@dupin/framework/testing</code>, <code>/build</code>, <code>/manifest</code></td></tr>
+</tbody>
+</table>
+<p>See <a href="api.html">docs/api.md</a>, <a href="testing.html">docs/testing.md</a>, <a href="migration.html">docs/migration.md</a>,
+<a href="compatibility.html">docs/compatibility.md</a> and <a href="design.html">docs/design.md</a>. Working references
+live in <a href="examples"><code>examples/</code></a>: <code>word-count</code>, <code>qr</code>, <code>translator</code>, <code>memo</code>, <code>proc</code>. Four existing Dupin extensions were ported and verified against their original fixtures: see <a href="migration-report.html">docs/migration-report.md</a>; measurements are in <a href="performance.html">docs/performance.md</a>.</p>
+<h2>Development</h2>
+<pre><code class="language-sh">bun install
+bun run typecheck &amp;&amp; bun test
+bun run test:contract   # builds examples and migrations and runs them through the real `dupin ext check/test`
+bun run docs:build      # static documentation site into site/
+</code></pre>
+</main>

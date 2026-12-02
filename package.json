@@ -25,13 +25,16 @@
     "build:examples": "for d in examples/*/; do bun src/cli/main.ts build $d; done",
     "check:examples": "for d in examples/*/; do bun src/cli/main.ts check $d; done",
     "test:contract": "bun test tests/contract",
-    "docs:build": "bun scripts/build-docs.ts",
     "bench": "bun scripts/bench.ts",
-    "loc": "bun scripts/loc.ts"
+    "loc": "bun scripts/loc.ts",
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs"
   },
   "devDependencies": {
     "@types/bun": "latest",
-    "typescript": "^5.9.0"
+    "typescript": "^5.9.0",
+    "vitepress": "^1.6.4"
   },
   "bin": {
     "dupin-fw": "./src/cli/main.ts"
