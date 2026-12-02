@@ -5,7 +5,7 @@ import type { CommandDef } from '../command/define.ts'
 import type { Middleware } from '../middleware/index.ts'
 import type { Plugin, PluginContext } from '../plugin/index.ts'
 import type { PreferencesDef } from '../prefs/index.ts'
-import type { StorageDef } from '../storage/index.ts'
+import type { StorageDef, TypedStorage } from '../storage/index.ts'
 import type { FormDef } from '../view/form.ts'
 import type { ViewDef } from '../view/define.ts'
 import type { DupinSDK } from './context.ts'
@@ -16,7 +16,7 @@ export type SearchArgs<Pr = {}, St = undefined> = SearchContext & {
   /** The query exactly as Dupin passed it. */
   readonly rawQuery: string
   readonly prefs: Pr
-  readonly storage: St
+  readonly storage: [St] extends [undefined] ? undefined : TypedStorage<St>
   /** Escape hatch: the host module you passed to `createAdapter`. */
   readonly sdk: DupinSDK
 }
