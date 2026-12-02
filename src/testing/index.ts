@@ -1,9 +1,8 @@
-import type { ActionEffect, Item, ItemsResult, Json, Preferences, SearchResult, View } from 'dupin'
-import type { ActionDef } from '../action/define.ts'
+import type { Action, ActionEffect, Item, ItemsResult, Json, Preferences, SearchResult, View } from 'dupin'
 import { createAdapter, type Adapter } from '../adapter/index.ts'
 import type { ExtensionDefinition } from '../core/extension.ts'
 import { toItems } from '../core/rows.ts'
-import type { InferPayload, Schema } from '../schema/index.ts'
+import type { Schema } from '../schema/index.ts'
 import type { ViewDef } from '../view/define.ts'
 import type { FormDef } from '../view/form.ts'
 import { createMockHost, type MockHost, type MockHostOptions } from './host.ts'
@@ -24,7 +23,7 @@ export interface TestClient {
   /** The answer exactly as the extension returned it. */
   searchRaw(query: string): Promise<SearchResult>
   /** Run an action with a validated, JSON round-tripped payload. */
-  action<S extends Schema>(def: ActionDef<S>, payload: InferPayload<S>): Promise<ActionEffect | void>
+  action<P>(def: { readonly name: string; with(payload: P): Action }, payload: P): Promise<ActionEffect | void>
   /** Run an action by its `run` name with raw data. */
   run(name: string, data: Json, ctx?: { query?: string; state?: Json }): Promise<ActionEffect | void>
   view<S extends Schema>(def: ViewDef<S> | FormDef<S>, state?: Json, query?: string): Promise<View>
@@ -32,7 +31,7 @@ export interface TestClient {
   items(reason?: 'load' | 'more' | 'expired' | 'invalidated', cursor?: string | null): Promise<ItemsResult>
 }
 
-const roundTrip = <T>(value: T): T => JSON.parse(JSON.stringify(value))
+const roundTrip = <T>(value: T): T => (value === undefined ? (null as T) : JSON.parse(JSON.stringify(value)))
 
 /** Exercise an extension without Dupin: search, actions, views and forms against a mock host. */
 export function createTestClient(extension: ExtensionDefinition<any, any, any>, options: TestClientOptions = {}): TestClient {
@@ -57,7 +56,7 @@ export function createTestClient(extension: ExtensionDefinition<any, any, any>, 
     searchRaw,
     search: async (query) => toItems(await searchRaw(query)),
     run,
-    action: (def, payload) => run(def.name, (def.with(payload) as { data: Json }).data),
+    action: (def, payload) => run(def.name, (def.with(payload) as { data?: Json }).data ?? null),
     async view(def, state = null, query = '') {
       const render = need(adapter.views, 'views')[def.name]
       if (!render) throw new Error(`no view named "${def.name}"`)

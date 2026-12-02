@@ -145,7 +145,8 @@ export function createAdapter(extension: ExtensionDefinition<any, any, any>, opt
     actions[name] = async (data, ctx: ActionContext) => {
       const prefs = ctx.preferences
       try {
-        return (await wrap('action', name, ctx.query, prefs, () => handler.invoke(data, ctx, { sdk, prefs }))) as ActionEffect | void
+        const env = { sdk, prefs, ...extras(prefs, ctx.query) }
+        return (await wrap('action', name, ctx.query, prefs, () => handler.invoke(data, ctx, env))) as ActionEffect | void
       } catch (error) {
         if (error instanceof FrameworkError) return { type: 'toast', text: error.userMessage.slice(0, 500) }
         throw error
@@ -157,7 +158,8 @@ export function createAdapter(extension: ExtensionDefinition<any, any, any>, opt
   for (const [name, render] of viewTable) {
     views[name] = async (ctx) => {
       try {
-        return (await wrap('view', name, ctx.query, ctx.preferences, () => render(ctx, { sdk, prefs: ctx.preferences }))) as View
+        const env = { sdk, prefs: ctx.preferences, ...extras(ctx.preferences, ctx.query) }
+        return (await wrap('view', name, ctx.query, ctx.preferences, () => render(ctx, env))) as View
       } catch (error) {
         if (error instanceof FrameworkError) return errorRows(error)
         throw error

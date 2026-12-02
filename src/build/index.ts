@@ -1,3 +1,4 @@
+import { builtinModules } from 'node:module'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { createAdapter } from '../adapter/index.ts'
@@ -22,7 +23,8 @@ export interface BuildResult {
   readonly diagnostics: Diagnostic[]
 }
 
-const NODE_BUILTIN = /^(node:|fs$|path$|os$|child_process$|crypto$|buffer$|stream$|util$|http$|https$|net$|url$|zlib$|events$|assert$|tls$|dns$|vm$|worker_threads$)/
+const builtins = new Set(builtinModules)
+const isNodeBuiltin = (path: string) => path.startsWith('node:') || builtins.has(path) || builtins.has(path.split('/')[0]!)
 
 /**
  * Bundle an extension to the single ESM file Dupin loads: only `dupin` stays external, Node
@@ -62,14 +64,20 @@ async function bundle(options: BuildOptions, entryPath: string): Promise<BuildRe
   const fail = (code: string, message: string, hint?: string) =>
     diagnostics.push({ severity: 'error', code, message, ...(hint && { hint }) })
 
-  const builtins = new Set<string>()
+  const found = new Set<string>()
+  const reportBuiltins = () => {
+    for (const path of found) {
+      fail('node-builtin', `the bundle imports Node built-in "${path}"`, 'Dupin extensions have no Node APIs; use the host services')
+    }
+  }
   const result = await Bun.build({
     plugins: [
       {
         name: 'dupin:no-node-builtins',
         setup(build) {
-          build.onResolve({ filter: NODE_BUILTIN }, (args) => {
-            builtins.add(args.path)
+          build.onResolve({ filter: /.*/ }, (args) => {
+            if (!isNodeBuiltin(args.path)) return undefined
+            found.add(args.path)
             return { path: args.path, namespace: 'dupin-blocked' }
           })
           build.onLoad({ filter: /.*/, namespace: 'dupin-blocked' }, () => ({ contents: 'export default {}', loader: 'js' }))
@@ -85,17 +93,17 @@ async function bundle(options: BuildOptions, entryPath: string): Promise<BuildRe
     sourcemap: options.sourcemap ? 'external' : 'none',
   }).catch((error: unknown) => {
     const logs = error instanceof AggregateError ? error.errors.map(String) : [String(error)]
-    for (const log of logs) fail('build-failed', log)
+    if (!found.size) for (const log of logs) fail('build-failed', log)
     return undefined
   })
+  if (found.size) {
+    reportBuiltins()
+    return { ok: false, outfile: options.outfile, bytes: 0, exports: [], diagnostics }
+  }
   if (!result || !result.success) {
     for (const log of result?.logs ?? []) fail('build-failed', String(log.message))
     return { ok: false, outfile: options.outfile, bytes: 0, exports: [], diagnostics }
   }
-  for (const path of builtins) {
-    fail('node-builtin', `the bundle imports Node built-in "${path}"`, 'Dupin extensions have no Node APIs; use the host services')
-  }
-  if (builtins.size) return { ok: false, outfile: options.outfile, bytes: 0, exports: [], diagnostics }
   const output = result.outputs.find((o) => o.kind === 'entry-point')
   if (!output) {
     fail('no-output', 'the bundler produced no entry module')
@@ -105,7 +113,7 @@ async function bundle(options: BuildOptions, entryPath: string): Promise<BuildRe
   const scan = new Bun.Transpiler({ loader: 'js' }).scan(code)
   for (const { path } of scan.imports) {
     if (path === 'dupin') continue
-    if (NODE_BUILTIN.test(path)) fail('node-builtin', `the bundle imports Node built-in "${path}"`, 'Dupin extensions have no Node APIs; use the host services')
+    if (isNodeBuiltin(path)) fail('node-builtin', `the bundle imports Node built-in "${path}"`, 'Dupin extensions have no Node APIs; use the host services')
     else fail('unresolved-import', `the bundle still imports "${path}"`, 'only relative modules and "dupin" resolve at runtime')
   }
   const ok = diagnostics.length === 0

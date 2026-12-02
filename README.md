@@ -20,19 +20,22 @@ export default defineExtension({
 
 `package.json` points `"source"` at `src/extension.ts`; `dupin-fw build` generates the entry module that Dupin loads
 (`createAdapter` plus exactly the exports your extension provides: `search`, `items`, `actions`, `views`…), so there is no
-boilerplate file. To write the entry yourself, set `"source"` to your own file and call `createAdapter(extension, { host })`
-with `import * as host from 'dupin'`.
+boilerplate file. The generated entry is used when the source file is named `extension.ts` (or `.mts`, `.js`, `.mjs`) and
+default-exports a `defineExtension()` result. Any other file name is bundled as your own entry, which must call
+`createAdapter(extension, { host })` with `import * as host from 'dupin'` and export `search`, `actions`… itself.
 
 ## Quick start
 
 ```sh
-bunx dupin-fw create my-extension --template basic   # or: command, memo
-cd my-extension && bun install
+# the package is not on npm yet: run the CLI from a clone of this repository
+git clone https://github.com/tanahiro2010/dupin-extension-framework && cd dupin-extension-framework && bun install
+bun src/cli/main.ts create ../my-extension --template basic   # or: command, memo
+cd ../my-extension && bun install
 bun test            # no Dupin needed
 bun run check       # bundle + validate package.json
 ```
 
-`dupin-fw` commands: `create`, `build`, `check`, `dev`, `types`, `test`, `docs`. The bundle is minified, one ESM file
+`dupin-fw` commands: `create`, `build`, `check`, `dev`, `types`, `test`, `docs`. (`docs` prints a Markdown reference generated from `src/extension.ts`.) The bundle is minified, one ESM file
 (`dist/main.js`) — commit it, Dupin installs from Git without building.
 
 ## What you get
@@ -50,7 +53,7 @@ bun run check       # bundle + validate package.json
 
 Documentation site (VitePress): https://tanahiro2010.github.io/dupin-extension-framework/ — source in [docs/](docs). See [docs/api.md](docs/api.md), [docs/testing.md](docs/testing.md), [docs/migration.md](docs/migration.md),
 [docs/compatibility.md](docs/compatibility.md) and [docs/design.md](docs/design.md). Working references
-live in [`examples/`](examples): `word-count`, `qr`, `translator`, `memo`, `proc`. Four existing Dupin extensions were ported and verified against their original fixtures: see [docs/migration-report.md](docs/migration-report.md); measurements are in [docs/performance.md](docs/performance.md).
+live in [`examples/`](examples): `word-count`, `qr`, `translator`, `memo`, `proc`. All eight upstream Dupin extensions were ported and verified against their original fixtures: see [docs/migration-report.md](docs/migration-report.md); measurements are in [docs/performance.md](docs/performance.md).
 
 ## Development
 

@@ -46,6 +46,11 @@ export const search = createAdapter(defineExtension({ name: 'x', search: () => [
   const bad = await buildExtension({ entry: join(dir, 'src/bad.ts'), outfile: join(dir, 'dist/bad.js') })
   expect(bad.ok).toBe(false)
   expect(bad.diagnostics[0]?.code).toMatch(/node-builtin|build-failed/)
+
+  await writeFile(join(dir, 'src/sub.ts'), `import { readFile } from 'fs/promises'\nexport const search = () => [{ title: String(readFile) }]`)
+  const sub = await buildExtension({ entry: join(dir, 'src/sub.ts'), outfile: join(dir, 'dist/sub.js') })
+  expect(sub.ok).toBe(false)
+  expect(sub.diagnostics[0]?.code).toBe('node-builtin')
 })
 
 test('runtime bundle stays within the 30 KiB budget', async () => {

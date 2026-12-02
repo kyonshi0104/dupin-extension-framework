@@ -17,7 +17,10 @@ const HELP = `dupin-fw <command> [dir]
   docs   [dir]   print Markdown reference generated from src/extension.ts
 `
 
-const vendorTypes = join(import.meta.dir, '../../vendor/dupin.d.ts')
+const frameworkRoot = join(import.meta.dir, '../..')
+const vendorTypes = join(frameworkRoot, 'vendor/dupin.d.ts')
+/** From a source checkout the package is not on npm yet, so depend on the checkout itself. */
+const frameworkSpec = existsSync(join(frameworkRoot, '.git')) ? `file:${frameworkRoot}` : 'latest'
 
 interface Pkg {
   name?: string
@@ -87,7 +90,7 @@ async function create(dir: string, templateName = 'basic'): Promise<number> {
     keywords: ['dupin-extension'],
     source: 'src/extension.ts',
     scripts: { build: 'dupin-fw build', check: 'dupin-fw check', test: 'bun test', typecheck: 'tsc --noEmit' },
-    dependencies: { '@dupin/framework': 'latest' },
+    dependencies: { '@dupin/framework': frameworkSpec },
     devDependencies: { '@types/bun': 'latest', typescript: '^5.9.0' },
     dupin: { title: name, keyword: info.keyword, main: 'dist/main.js', ...info.dupin },
   }, null, 2) + '\n')

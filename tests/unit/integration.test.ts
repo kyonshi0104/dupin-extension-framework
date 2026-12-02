@@ -187,3 +187,20 @@ test('duplicate views and actions are rejected, ui helpers build actions', () =>
   expect(() => createTestClient(defineExtension({ name: 't', actions: [save], forms: [defineForm({ name: 'save', title: 'x', fields: { a: { type: 'text', title: 'a' } }, submit: () => {} })] }))).not.toThrow()
   expect(action.copy('x')).toEqual({ title: 'Copy', copy: 'x' })
 })
+
+test('plugin context reaches actions and views at runtime', async () => {
+  const tag = definePlugin({ name: 'tag', context: ({ query }) => ({ tag: `t-${query}` }) })
+  const act = defineAction({ name: 'act', title: 'Act', run: (args) => toast((args as unknown as { tag: string }).tag) })
+  const page = defineView({ name: 'page', render: (args) => [row({ title: (args as unknown as { tag: string }).tag })] })
+  const client = createTestClient(defineExtension({ name: 't', plugins: [tag], actions: [act], views: [page] }))
+  expect(await client.run('act', null, { query: 'q' })).toEqual({ type: 'toast', text: 't-q' })
+  expect(await client.view(page, null, 'v')).toEqual([{ title: 't-v' }])
+})
+
+test('test client runs actions without input and scalar actions', async () => {
+  const ping = defineAction({ name: 'ping', title: 'Ping', run: () => toast('pong') })
+  const arrange = defineAction({ name: 'arrange', title: 'A', scalar: { type: 'string', required: true }, run: ({ input }) => toast(input) })
+  const client = createTestClient(defineExtension({ name: 't', actions: [ping, arrange] }))
+  expect(await client.action(ping, {})).toEqual({ type: 'toast', text: 'pong' })
+  expect(await client.action(arrange, 'left-half')).toEqual({ type: 'toast', text: 'left-half' })
+})

@@ -35,7 +35,7 @@ Lines are non-blank, non-comment source lines of the extension. The migrated pac
 generates it. Characters are counted after dropping comments and collapsing whitespace, so formatting style does not matter.
 
 **The original goal of a 30% reduction was not met.** By lines only `proc` reaches −30%, and by characters nothing gets
-below −13% while four of eight grew. These extensions are logic-heavy (parsers, process and window rules, git scanning),
+below −13% while three of eight grew. These extensions are logic-heavy (parsers, process and window rules, git scanning),
 which the framework does not replace; for tiny extensions the `defineExtension` wrapper and imports cost about what the
 hand-written entry did. What the ports gained instead:
 

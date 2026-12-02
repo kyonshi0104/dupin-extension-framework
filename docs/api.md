@@ -1,6 +1,6 @@
 # API
 
-All imports come from `@dupin/framework` unless noted. Every handler receives one object argument.
+All imports come from `@dupin/framework` unless noted. Handlers receive one object argument, except the raw `native` exports and the `defineCatalog` loader, which use Dupin's own signatures.
 
 ## Extension
 
@@ -12,8 +12,9 @@ defineExtension({
 ```
 
 `search({ query, rawQuery, limit, prefs, storage, sdk, ...pluginContext })` — `query` is trimmed, `rawQuery`
-is what Dupin passed. With `commands`, `search` runs when no command matches (hybrid mode); without it the
-extension is command-only; without `commands` it is free text.
+is what Dupin passed. With `commands`, `search` runs when no command matches (hybrid mode) and, on an empty query, its rows follow the
+command list; it does not run for a half-typed command name. Without `search` the extension is command-only; without
+`commands` it is free text.
 
 `dupin-fw build` calls `createAdapter` for you. Written by hand, `createAdapter(extension, { host })` returns `{ search?, items?, actions?, views?, events?, filters? }` — export
 them by name from the entry module. `host` is `import * as host from 'dupin'`; it becomes `sdk` in handlers.
@@ -30,8 +31,12 @@ const save = defineAction({
   input: { text: { type: 'string', required: true } },
   run: ({ input, ctx, prefs, sdk }) => toast(`saved ${input.text}`),
 })
-save.with({ text: 'hi' }, { confirm: 'Sure?' })  // → { title, run: 'save', data: { text: 'hi' } }
+save.with({ text: 'hi' }, { confirm: 'Sure?' })  // → { title, run: 'save', data: { text: 'hi' }, confirm: 'Sure?' }
 ```
+
+`with()` takes `{ title?, confirm?, alternate? }` as its second argument and omits `data` for an action without `input`.
+When the whole `data` is one value, use `defineAction({ name, title, scalar: { type: 'string', required: true }, run })`:
+`input` is then the bare value and `.with(value)` sends it as `data`.
 
 Field types are `string | number | boolean` with `required` / `default`. A field with a `default` is optional for
 callers and always present in `input`. Names match `[A-Za-z0-9_$]{1,64}`, payloads are limited to 4 KiB. Closures are never
@@ -56,8 +61,8 @@ option awaiting its value, a half-typed `--la` or command name — is never an e
 
 ## Views and forms
 
-`defineView({ name, input?, render })` → `.push(input)` (row action), `.effect(input)` (from a handler).
-`defineForm({ name, title, fields, defaults?, submit })` registers the view `name` and the action `name_submit`;
+`defineView({ name, input?, render })` → `.push(input)` (row action; `.open` is an alias), `.effect(input)` (from a handler).
+`defineForm({ name, title, submitTitle?, input?, fields, defaults?, submit })` registers the view `name` and the action `name_submit`;
 `values` are typed from `fields` (select values become a literal union). Missing required text and unknown select
 values are returned as `fieldErrors` automatically.
 
@@ -76,6 +81,7 @@ and actions, and its `context()` fields are merged into handler arguments and in
 ## Manifest, build, test
 
 - `@dupin/framework/manifest`: `validateManifest(pkg, { extension, exports, exists })`, `manifestFromExtension(ext, init)`.
-- `@dupin/framework/build`: `buildExtension({ entry, outfile, minify })` — single ESM file, only `dupin` external,
-  Node built-ins and unresolved imports rejected.
+- `@dupin/framework/build`: `buildExtension({ entry | extension, outfile, minify?, sourcemap? })` — single ESM file, only `dupin` external.
+  Pass `extension` (a module that default-exports `defineExtension()`) to have the entry generated. Any import of a Node
+  built-in (including subpaths such as `fs/promises`) and any unresolved import fails the build.
 - `@dupin/framework/testing`: see [testing.md](testing.md).

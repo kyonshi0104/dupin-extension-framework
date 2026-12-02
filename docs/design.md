@@ -7,7 +7,7 @@ Constraints taken from the Dupin runtime (apiVersion 5) that shape the framework
 - The entry module uses named exports (`search`, `items`, `views`, `actions`, `events`, `filters`), never `default`. `createAdapter` produces them.
 - `SearchContext` is `{ limit }`. There is no AbortSignal, timer or console, so the framework does not expose `signal` or `logger`.
 - Capabilities are declared statically in `package.json`; the framework does not grant or infer them.
-- Bundles must be a single ESM file with only `dupin` external and no Node built-ins. `bun build --target=browser --format=esm --external dupin` is verified to keep named exports.
+- Bundles must be a single ESM file with only `dupin` external and no Node built-ins (any import of a built-in, including subpaths such as `fs/promises`, fails the build). `bun build --target=browser --format=esm --external dupin` is verified to keep named exports.
 
 ## Decisions on the open design questions
 

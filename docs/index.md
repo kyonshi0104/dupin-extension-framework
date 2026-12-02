@@ -25,8 +25,9 @@ features:
 ## Quick start
 
 ```sh
-bunx dupin-fw create my-extension --template basic   # or: command, memo
-cd my-extension && bun install
+# the package is not on npm yet: run the CLI from a clone of the repository
+bun src/cli/main.ts create ../my-extension --template basic   # or: command, memo
+cd ../my-extension && bun install
 bun test            # no Dupin needed
 bun run check       # bundle and validate package.json
 ```
