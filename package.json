@@ -35,5 +35,8 @@
   },
   "bin": {
     "dupin-fw": "./src/cli/main.ts"
-  }
+  },
+  "workspaces": [
+    "migrations/change-case"
+  ]
 }

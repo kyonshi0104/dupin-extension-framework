@@ -1,0 +1,19 @@
+{
+  "name": "audio",
+  "version": "0.1.0",
+  "private": true,
+  "dupin": {
+    "title": "Audio",
+    "keyword": "audio",
+    "icon": "sf:speaker.wave.2",
+    "main": "dist/main.js",
+    "capabilities": {
+      "audio": [
+        "read",
+        "control"
+      ]
+    }
+  },
+  "type": "module",
+  "source": "src/extension.ts"
+}

@@ -2,7 +2,7 @@ import type { Action, ActionContext, ActionEffect, Json, Preferences } from 'dup
 import type { DupinSDK } from '../core/context.ts'
 import { FrameworkError } from '../core/errors.ts'
 import { byteLength } from '../core/utf8.ts'
-import { parseInput, type InferInput, type InferPayload, type Schema } from '../schema/index.ts'
+import { parseInput, type FieldSpec, type InferInput, type InferPayload, type Schema, type TypeOf } from '../schema/index.ts'
 
 const NAME = /^[A-Za-z0-9_$]{1,64}$/
 const DATA_LIMIT = 4096
@@ -28,7 +28,26 @@ export interface ActionEnv {
   readonly prefs: Preferences
 }
 
-export interface ActionDef<S extends Schema = Schema> {
+/** What every registered action offers the adapter. */
+export interface ActionLike {
+  readonly name: string
+  readonly title: string
+  invoke(data: unknown, ctx: ActionContext, env: ActionEnv): ActionResult | Promise<ActionResult>
+}
+
+export interface ScalarActionOptions<F extends FieldSpec> {
+  readonly name: string
+  readonly title: string
+  /** The whole `data` is one value, not an object. */
+  readonly scalar: F
+  readonly run: (args: ActionHandlerArgs<TypeOf<F['type']>>) => ActionResult | Promise<ActionResult>
+}
+
+export interface ScalarActionDef<T> extends ActionLike {
+  with(payload: T, extra?: { title?: string; confirm?: string; alternate?: boolean }): Action
+}
+
+export interface ActionDef<S extends Schema = Schema> extends ActionLike {
   readonly name: string
   readonly title: string
   readonly schema: S
@@ -50,10 +69,30 @@ export function assertSize(value: unknown, bytes: number, id: string): void {
   }
 }
 
-export function defineAction<const S extends Schema = {}>(options: ActionOptions<S>): ActionDef<S> {
+export function defineAction<const F extends FieldSpec>(options: ScalarActionOptions<F>): ScalarActionDef<TypeOf<F['type']>>
+export function defineAction<const S extends Schema = {}>(options: ActionOptions<S>): ActionDef<S>
+export function defineAction(options: ActionOptions<Schema> | ScalarActionOptions<FieldSpec>): never {
   assertName(options.name, 'action')
-  const schema = (options.input ?? {}) as S
-  return {
+  if ('scalar' in options) {
+    const spec = options.scalar
+    const check = (value: unknown) => {
+      const wrapped = parseInput({ value: spec }, { value }, options.name) as { value: never }
+      return wrapped.value
+    }
+    const def: ScalarActionDef<unknown> = {
+      name: options.name,
+      title: options.title,
+      with(payload, extra = {}) {
+        const data = check(payload) as Json
+        assertSize(data, DATA_LIMIT, options.name)
+        return { title: extra.title ?? options.title, run: options.name, data, ...extra }
+      },
+      invoke: (data, ctx, env) => options.run({ input: check(data), ctx, ...env } as never),
+    }
+    return def as never
+  }
+  const schema = (options.input ?? {}) as Schema
+  const def: ActionDef<Schema> = {
     name: options.name,
     title: options.title,
     schema,
@@ -67,4 +106,5 @@ export function defineAction<const S extends Schema = {}>(options: ActionOptions
       return options.run({ input: parseInput(schema, data, options.name), ctx, ...env })
     },
   }
+  return def as never
 }

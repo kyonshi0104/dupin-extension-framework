@@ -40,3 +40,16 @@ test('row enforces limits', () => {
   expect(() => row({ title: 'a\nb' })).toThrow()
   expect(() => row({ title: 'x'.repeat(513) })).toThrow()
 })
+
+test('scalar actions carry a bare value as data', async () => {
+  const arrange = defineAction({
+    name: 'arrange',
+    title: 'Arrange',
+    scalar: { type: 'string', required: true },
+    run: ({ input }) => toast(`arranged ${input}`),
+  })
+  expect(arrange.with('left-half')).toEqual({ title: 'Arrange', run: 'arrange', data: 'left-half' })
+  const adapter = createAdapter(defineExtension({ name: 'x', actions: [arrange] }))
+  expect(await adapter.actions!.arrange!('right-half', ctx)).toEqual({ type: 'toast', text: 'arranged right-half' })
+  expect(await adapter.actions!.arrange!(5 as never, ctx)).toMatchObject({ type: 'toast', text: expect.stringContaining('must be string') })
+})

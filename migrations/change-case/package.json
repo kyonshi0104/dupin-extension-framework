@@ -1,0 +1,19 @@
+{
+  "name": "change-case",
+  "version": "0.1.0",
+  "private": true,
+  "keywords": [
+    "dupin-extension"
+  ],
+  "source": "src/extension.ts",
+  "type": "module",
+  "dependencies": {
+    "change-case": "5.4.4"
+  },
+  "dupin": {
+    "title": "Change Case",
+    "keyword": "case",
+    "icon": "sf:textformat",
+    "main": "dist/main.js"
+  }
+}

@@ -8,6 +8,10 @@ const pairs: [string, string, string[]][] = [
   ['notes', 'notes-js', ['main.js']],
   ['port', 'port', ['main.ts']],
   ['proc', 'proc', ['main.ts', 'ps.ts']],
+  ['window-management', 'window-management', ['main.ts']],
+  ['audio', 'audio', ['main.ts']],
+  ['change-case', 'change-case', ['src/main.ts']],
+  ['repo', 'repo', ['main.ts']],
 ]
 
 /** Non-blank, non-comment lines: the code a maintainer reads. */

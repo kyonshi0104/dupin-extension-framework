@@ -15,3 +15,8 @@ save.with({ text: 'Hello' })
 save.with({ text: 123 })
 // @ts-expect-error missing required field
 save.with({})
+
+const scalar = defineAction({ name: 's', title: 'S', scalar: { type: 'number', required: true }, run: ({ input }) => void (input satisfies number) })
+scalar.with(1)
+// @ts-expect-error a scalar action takes the bare value
+scalar.with('x')

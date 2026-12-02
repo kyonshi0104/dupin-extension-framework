@@ -1,11 +1,11 @@
 import type { Preferences } from 'dupin'
-import type { ActionDef } from '../action/define.ts'
+import type { ActionLike } from '../action/define.ts'
 import type { DupinSDK } from '../core/context.ts'
 import type { Middleware } from '../middleware/index.ts'
 
 export interface PluginApp {
   use(middleware: Middleware): void
-  addAction(action: ActionDef<any>): void
+  addAction(action: ActionLike): void
 }
 
 export interface PluginBase {

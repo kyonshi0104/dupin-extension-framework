@@ -1,5 +1,5 @@
 import type { ActionContext, ActionEffect, Actions, Events, Filters, Item, Items, Preferences, Search, SearchContext, SearchResult, View, ViewContext, Views } from 'dupin'
-import type { ActionDef } from '../action/define.ts'
+import type { ActionLike } from '../action/define.ts'
 import { collectActions, type Registered } from '../action/registry.ts'
 import type { CommandDef } from '../command/define.ts'
 import type { DupinSDK } from '../core/context.ts'
@@ -44,7 +44,7 @@ export function createAdapter(extension: ExtensionDefinition<any, any, any>, opt
   const plugins = (extension.plugins ?? []) as readonly Plugin<any>[]
 
   const middleware: Middleware[] = []
-  const pluginActions: ActionDef<any>[] = []
+  const pluginActions: ActionLike[] = []
   for (const plugin of plugins) {
     plugin.setup?.({ use: (m) => middleware.push(m), addAction: (a) => pluginActions.push(a) })
   }

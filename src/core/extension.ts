@@ -1,5 +1,5 @@
 import type { Actions, Events, Filters, Item, Items, Preferences, SearchContext, SearchResult, Views } from 'dupin'
-import type { ActionDef } from '../action/define.ts'
+import type { ActionLike } from '../action/define.ts'
 import type { CatalogDef } from '../catalog/index.ts'
 import type { CommandDef } from '../command/define.ts'
 import type { Middleware } from '../middleware/index.ts'
@@ -43,7 +43,7 @@ export interface ExtensionDefinition<
   readonly plugins?: Ps
   readonly middleware?: readonly Middleware[]
   readonly commands?: readonly CommandDef<any>[]
-  readonly actions?: readonly ActionDef<any>[]
+  readonly actions?: readonly ActionLike[]
   readonly views?: readonly ViewDef<any>[]
   readonly forms?: readonly FormDef<any>[]
   readonly catalog?: CatalogDef
