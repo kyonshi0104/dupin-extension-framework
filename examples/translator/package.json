@@ -1,0 +1,19 @@
+{
+  "name": "translator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "source": "src/main.ts",
+  "dupin": {
+    "title": "Translator",
+    "keyword": "tr",
+    "main": "dist/main.js",
+    "emptyQuery": true,
+    "preferences": {
+      "lang": { "title": "Default language", "type": "select", "options": ["ja", "en", "fr", "de"], "default": "ja" }
+    },
+    "capabilities": {
+      "http": [{ "origin": "https://api.mymemory.translated.net", "methods": ["GET"] }]
+    }
+  }
+}

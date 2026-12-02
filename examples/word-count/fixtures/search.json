@@ -1,0 +1,5 @@
+{
+  "fixture": 1,
+  "description": "Counts the words in the query.",
+  "steps": [{ "query": "Hello World", "expect": { "rows": [{ "title": "2 words", "subtitle": "11 characters" }] } }]
+}

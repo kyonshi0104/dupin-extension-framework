@@ -1,0 +1,6 @@
+{
+  "fixture": 1,
+  "description": "Lists a stored memo and offers a new one.",
+  "replies": { "storage": [{ "title": "Tea", "body": "Green tea" }] },
+  "steps": [{ "query": "tea", "expect": { "rows": [{ "title": "New memo" }, { "title": "Tea" }] } }]
+}

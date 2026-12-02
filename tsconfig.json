@@ -1,17 +1,34 @@
 {
   "compilerOptions": {
     "target": "ES2023",
-    "lib": ["ES2023"],
+    "lib": [
+      "ES2023"
+    ],
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "types": ["bun"],
+    "types": [
+      "bun"
+    ],
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true,
     "allowImportingTsExtensions": true,
     "noEmit": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "paths": {
+      "@dupin/framework": [
+        "./src/index.ts"
+      ],
+      "@dupin/framework/testing": [
+        "./src/testing/index.ts"
+      ]
+    }
   },
-  "include": ["src", "tests", "vendor", "examples"]
+  "include": [
+    "src",
+    "tests",
+    "vendor",
+    "examples"
+  ]
 }

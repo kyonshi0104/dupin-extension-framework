@@ -20,6 +20,8 @@ export interface HttpReply {
 export interface MockHostOptions {
   /** Answers by exact URL, or a function for anything else. */
   readonly http?: Record<string, HttpReply> | ((url: string, init?: { method?: string; body?: unknown }) => HttpReply | undefined)
+  /** Output of `exec.run`, by profile name or a function. */
+  readonly exec?: Record<string, { code?: number; stdout?: string; stderr?: string }> | ((profile: string, inputs?: Record<string, string | number>) => { code?: number; stdout?: string; stderr?: string } | undefined)
   /** Records already stored, oldest first. */
   readonly storage?: readonly Json[]
 }
@@ -38,7 +40,7 @@ export function createMockHost(options: MockHostOptions = {}): MockHost {
   let invalidated = 0
   const requests: MockHost['requests'] = []
   const put = (data: Json, key?: string): StoredRecord => {
-    const record = { id: `r${++counter}`, createdAt: counter, data, blobs: [], ...(key !== undefined && { key }) } as unknown as StoredRecord & { key?: string }
+    const record = { id: `r${++counter}`, createdAt: new Date(counter * 1000).toISOString(), data, blobs: [], ...(key !== undefined && { key }) } as unknown as StoredRecord & { key?: string }
     if (key !== undefined) {
       const at = records.findIndex((r) => (r as { key?: string }).key === key)
       if (at >= 0) records.splice(at, 1)
@@ -105,7 +107,13 @@ export function createMockHost(options: MockHostOptions = {}): MockHost {
     storage,
     http,
     files: unavailable('files'),
-    exec: unavailable('exec'),
+    exec: {
+      run: async (profile: string, inputs?: Record<string, string | number>) => {
+        const reply = typeof options.exec === 'function' ? options.exec(profile, inputs) : options.exec?.[profile]
+        if (!reply) throw new MockDupinError('unavailable', `no mock exec reply for ${profile}`)
+        return { code: reply.code ?? 0, signal: null, timedOut: false, stdout: reply.stdout ?? '', stderr: reply.stderr ?? '' }
+      },
+    },
     clipboard: unavailable('clipboard'),
     dictionary: unavailable('dictionary'),
     calculator: unavailable('calculator'),
