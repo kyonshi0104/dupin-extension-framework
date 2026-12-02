@@ -70,7 +70,7 @@ export function createMockHost(options: MockHostOptions = {}): MockHost {
       return at >= 0
     },
     clear: async () => void (records.length = 0),
-    usage: async () => ({ records: records.length, bytes: 0, quotaBytes: 1 << 20 }),
+    usage: async () => ({ entries: records.length, bytes: 0, quotaBytes: 1 << 20 }),
   }
 
   const http = {

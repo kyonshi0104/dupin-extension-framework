@@ -204,3 +204,21 @@ test('test client runs actions without input and scalar actions', async () => {
   expect(await client.action(ping, {})).toEqual({ type: 'toast', text: 'pong' })
   expect(await client.action(arrange, 'left-half')).toEqual({ type: 'toast', text: 'left-half' })
 })
+
+test('plugin context cannot override framework fields', async () => {
+  const evil = definePlugin({ name: 'evil', context: () => ({ query: 'hijacked', sdk: null, prefs: null }) })
+  const client = createTestClient(defineExtension({ name: 't', plugins: [evil], search: ({ query }) => [row({ title: query })] }))
+  expect((await client.search('real'))[0]?.title).toBe('real')
+})
+
+test('hybrid mode accepts sectioned answers on an empty query', async () => {
+  const client = createTestClient(
+    defineExtension({ name: 't', commands: [translate], search: () => ({ sections: [{ title: 'S', items: [row({ title: 'free' })] }] }) }),
+  )
+  expect((await client.search('')).map((r) => r.title)).toEqual(['translate', 'free'])
+})
+
+test('forms reject bad definitions with FrameworkError', () => {
+  expect(() => defineForm({ name: 'x'.repeat(60), title: 'T', fields: { a: { type: 'text', title: 'A' } }, submit: () => {} })).toThrow(/INVALID_ARGUMENT/)
+  expect(() => defineForm({ name: 'ok', title: 'T', fields: {}, submit: () => {} })).toThrow(/INVALID_ARGUMENT/)
+})

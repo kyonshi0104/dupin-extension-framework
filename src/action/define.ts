@@ -57,6 +57,14 @@ export interface ActionDef<S extends Schema = Schema> extends ActionLike {
   invoke(data: unknown, ctx: ActionContext, env: ActionEnv): ActionResult | Promise<ActionResult>
 }
 
+type Extras = { title?: string | undefined; confirm?: string | undefined; alternate?: boolean | undefined }
+
+/** Only the row-action options Dupin knows, and only when set, so `undefined` never overrides a default. */
+const known = (extra: Extras) => ({
+  ...(extra.confirm !== undefined && { confirm: extra.confirm }),
+  ...(extra.alternate !== undefined && { alternate: extra.alternate }),
+})
+
 export function assertName(name: string, what: string): void {
   if (!NAME.test(name)) {
     throw new FrameworkError('INVALID_ARGUMENT', `${what} name "${name}" must match ${NAME}`, { id: name })
@@ -73,6 +81,7 @@ export function defineAction<const F extends FieldSpec>(options: ScalarActionOpt
 export function defineAction<const S extends Schema = {}>(options: ActionOptions<S>): ActionDef<S>
 export function defineAction(options: ActionOptions<Schema> | ScalarActionOptions<FieldSpec>): never {
   assertName(options.name, 'action')
+  const base = (extra: { title?: string | undefined }) => ({ title: extra.title ?? options.title, run: options.name })
   if ('scalar' in options) {
     const spec = options.scalar
     const check = (value: unknown) => {
@@ -85,7 +94,7 @@ export function defineAction(options: ActionOptions<Schema> | ScalarActionOption
       with(payload, extra = {}) {
         const data = check(payload) as Json
         assertSize(data, DATA_LIMIT, options.name)
-        return { title: extra.title ?? options.title, run: options.name, data, ...extra }
+        return { ...base(extra), data, ...known(extra) }
       },
       invoke: (data, ctx, env) => options.run({ input: check(data), ctx, ...env } as never),
     }
@@ -100,7 +109,7 @@ export function defineAction(options: ActionOptions<Schema> | ScalarActionOption
       const data = parseInput(schema, payload, options.name)
       assertSize(data, DATA_LIMIT, options.name)
       const empty = Object.keys(schema).length === 0
-      return { title: extra.title ?? options.title, run: options.name, ...(empty ? {} : { data: data as Json }), ...extra }
+      return { ...base(extra), ...(empty ? {} : { data: data as Json }), ...known(extra) }
     },
     invoke(data, ctx, env) {
       return options.run({ input: parseInput(schema, data, options.name), ctx, ...env })

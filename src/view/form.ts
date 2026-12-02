@@ -1,6 +1,7 @@
 import type { ActionContext, ActionEffect, Field, Form, Json, Preferences, ViewContext } from 'dupin'
 import { assertName, assertSize, type ActionResult } from '../action/define.ts'
 import type { DupinSDK } from '../core/context.ts'
+import { FrameworkError } from '../core/errors.ts'
 import { parseInput, type InferInput, type InferPayload, type Schema } from '../schema/index.ts'
 import type { ViewEnv } from './define.ts'
 
@@ -61,10 +62,11 @@ export function defineForm<const S extends Schema = {}, const F extends FormFiel
   assertName(options.name, 'form')
   const ids = Object.keys(options.fields)
   if (ids.length < 1 || ids.length > 16 || ids.some((id) => !FIELD_ID.test(id))) {
-    throw new RangeError(`form "${options.name}" needs 1-16 fields with ids matching ${FIELD_ID}`)
+    throw new FrameworkError('INVALID_ARGUMENT', `form "${options.name}" needs 1-16 fields with ids matching ${FIELD_ID}`, { id: options.name })
   }
   const schema = (options.input ?? {}) as S
   const submitName = `${options.name}_submit`
+  assertName(submitName, 'form submit action')
   const state = (input: unknown): Json => {
     const data = parseInput(schema, input, options.name) as Json
     assertSize(data, 16384, options.name)

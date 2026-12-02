@@ -12,3 +12,17 @@ export function byteLength(text: string): number {
   }
   return bytes
 }
+
+/** Truncate to at most `limit` UTF-8 bytes without splitting a character, adding an ellipsis when cut. */
+export function clipBytes(text: string, limit: number): string {
+  if (byteLength(text) <= limit) return text
+  let out = ''
+  let used = byteLength('…')
+  for (const char of text) {
+    const next = byteLength(char)
+    if (used + next > limit) break
+    out += char
+    used += next
+  }
+  return `${out}…`
+}

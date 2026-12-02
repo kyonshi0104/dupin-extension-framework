@@ -107,7 +107,12 @@ async function check(dir: string): Promise<number> {
   const { pkg, result } = await build(dir)
   print(result.diagnostics)
   if (!result.ok) return 1
+  const source = join(dir, pkg.source ?? 'src/extension.ts')
+  const extension = /(^|\/)extension\.(ts|mts|js|mjs)$/.test(source)
+    ? ((await import(source)) as { default?: Parameters<typeof generateDocs>[0] }).default
+    : undefined
   const diagnostics = validateManifest(pkg, {
+    ...(extension && { extension }),
     exports: result.exports,
     exists: (path) => existsSync(join(dir, path)),
   })

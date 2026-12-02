@@ -35,7 +35,20 @@ export async function buildExtension(options: BuildOptions): Promise<BuildResult
   const dir = dirname(options.extension)
   const entry = join(dir, `.dupin-entry-${process.pid}.ts`)
   try {
-    await writeFile(entry, await entrySource(options.extension))
+    let source: string
+    try {
+      source = await entrySource(options.extension)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      return {
+        ok: false,
+        outfile: options.outfile,
+        bytes: 0,
+        exports: [],
+        diagnostics: [{ severity: 'error', code: 'invalid-extension', message, hint: 'default-export the result of defineExtension() from the source file' }],
+      }
+    }
+    await writeFile(entry, source)
     return await bundle(options, entry)
   } finally {
     await rm(entry, { force: true })

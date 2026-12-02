@@ -90,3 +90,21 @@ test('docs are generated from the definition', async () => {
   expect(md).toContain('| `text` (positional rest) | string | yes |')
   expect(md).toContain('| `loud` | Loud | checkbox | `false` |')
 })
+
+test('a source without a default-exported extension is a diagnostic, not a crash', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dfw-noext-'))
+  await writeFile(join(dir, 'extension.ts'), 'export const nothing = 1\n')
+  const result = await buildExtension({ extension: join(dir, 'extension.ts'), outfile: join(dir, 'out.js') })
+  expect(result.ok).toBe(false)
+  expect(result.diagnostics[0]?.code).toBe('invalid-extension')
+})
+
+test('dupin-fw check validates the package against its definition', async () => {
+  const { main } = await import('../../src/cli/main.ts')
+  const dir = await mkdtemp(join(tmpdir(), 'dfw-check-'))
+  await mkdir(join(dir, 'src'))
+  const root = join(import.meta.dir, '../../src/index.ts')
+  await writeFile(join(dir, 'src/extension.ts'), `import { defineExtension, defineStorage, row } from ${JSON.stringify(root)}\nexport default defineExtension({ name: 'x', storage: defineStorage<{ a: number }>(), search: () => [row({ title: 'x' })] })\n`)
+  await writeFile(join(dir, 'package.json'), JSON.stringify({ name: 'x', version: '0.1.0', source: 'src/extension.ts', dupin: { title: 'X', keyword: 'x', main: 'dist/main.js' } }))
+  expect(await main(['check', dir])).toBe(1)
+})

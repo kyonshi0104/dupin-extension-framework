@@ -4,6 +4,8 @@ import { collectActions, type Registered } from '../action/registry.ts'
 import type { CommandDef } from '../command/define.ts'
 import type { DupinSDK } from '../core/context.ts'
 import { FrameworkError } from '../core/errors.ts'
+import { toItems } from '../core/rows.ts'
+import { clipBytes } from '../core/utf8.ts'
 import type { ExtensionDefinition, Rows } from '../core/extension.ts'
 import { runMiddleware, type Middleware, type MiddlewareContext } from '../middleware/index.ts'
 import type { Plugin } from '../plugin/index.ts'
@@ -32,7 +34,7 @@ const noHost = new Proxy({} as DupinSDK, {
 })
 
 const errorRows = (error: FrameworkError): Item[] => [
-  row({ title: error.userMessage.slice(0, 200), ...(error.details.hint && { subtitle: error.details.hint }) }),
+  row({ title: clipBytes(error.userMessage.replace(/\s+/g, ' '), 500), ...(error.details.hint && { subtitle: clipBytes(error.details.hint, 2000) }) }),
 ]
 
 const commandRow = (path: readonly string[], c: CommandDef<any>): Item =>
@@ -79,10 +81,10 @@ export function createAdapter(extension: ExtensionDefinition<any, any, any>, opt
     const free = async (): Promise<Rows> => {
       const rawPrefs = ((ctx as { preferences?: Preferences }).preferences ?? {}) as Preferences
       const args = {
+        ...extras(rawPrefs, query),
         ...base,
         prefs: extension.preferences ? extension.preferences.parse(rawPrefs) : rawPrefs,
         storage: storageFor(),
-        ...extras(rawPrefs, query),
       }
       return wrap('search', 'search', query, rawPrefs, () => extension.search!(args as never))
     }
@@ -95,7 +97,7 @@ export function createAdapter(extension: ExtensionDefinition<any, any, any>, opt
     switch (r.kind) {
       case 'empty': {
         const rows = commands.map((c) => commandRow([], c))
-        return extension.search ? [...rows, ...(await free() as Item[])] : rows
+        return extension.search ? [...rows, ...toItems(await free())] : rows
       }
       case 'partial':
         return r.candidates.map((c) => commandRow(r.parent ? [r.parent.name] : [], c))
@@ -108,7 +110,7 @@ export function createAdapter(extension: ExtensionDefinition<any, any, any>, opt
       case 'found': {
         const { command, path, rest } = r
         const parsed = parseArgs(command.args, rest, tokenized.trailingSpace)
-        const common = { ...base, path, prefs: rawPrefs, ...extras(rawPrefs, query) }
+        const common = { ...extras(rawPrefs, query), ...base, path, prefs: rawPrefs }
         const name = path.join(' ')
         if (parsed.status === 'invalid') {
           return parsed.errors.map((e) =>
@@ -145,10 +147,10 @@ export function createAdapter(extension: ExtensionDefinition<any, any, any>, opt
     actions[name] = async (data, ctx: ActionContext) => {
       const prefs = ctx.preferences
       try {
-        const env = { sdk, prefs, ...extras(prefs, ctx.query) }
+        const env = { ...extras(prefs, ctx.query), sdk, prefs }
         return (await wrap('action', name, ctx.query, prefs, () => handler.invoke(data, ctx, env))) as ActionEffect | void
       } catch (error) {
-        if (error instanceof FrameworkError) return { type: 'toast', text: error.userMessage.slice(0, 500) }
+        if (error instanceof FrameworkError) return { type: 'toast', text: clipBytes(error.userMessage, 500) }
         throw error
       }
     }
@@ -158,7 +160,7 @@ export function createAdapter(extension: ExtensionDefinition<any, any, any>, opt
   for (const [name, render] of viewTable) {
     views[name] = async (ctx) => {
       try {
-        const env = { sdk, prefs: ctx.preferences, ...extras(ctx.preferences, ctx.query) }
+        const env = { ...extras(ctx.preferences, ctx.query), sdk, prefs: ctx.preferences }
         return (await wrap('view', name, ctx.query, ctx.preferences, () => render(ctx, env))) as View
       } catch (error) {
         if (error instanceof FrameworkError) return errorRows(error)

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { createAdapter, defineAction, defineExtension, row, toast } from '../../src/index.ts'
+import { createAdapter, defineAction, defineExtension, FrameworkError, row, toast } from '../../src/index.ts'
 
 const ctx = { query: '', state: null, preferences: {} }
 
@@ -52,4 +52,19 @@ test('scalar actions carry a bare value as data', async () => {
   const adapter = createAdapter(defineExtension({ name: 'x', actions: [arrange] }))
   expect(await adapter.actions!.arrange!('right-half', ctx)).toEqual({ type: 'toast', text: 'arranged right-half' })
   expect(await adapter.actions!.arrange!(5 as never, ctx)).toMatchObject({ type: 'toast', text: expect.stringContaining('must be string') })
+})
+
+test('with() ignores undefined extras and unknown keys', () => {
+  expect(save.with({ text: 'x' }, { title: undefined, confirm: undefined } as never)).toEqual({ title: 'Save memo', run: 'save', data: { text: 'x', pinned: false } })
+  expect(save.with({ text: 'x' }, { confirm: 'Sure?', needsFile: true } as never)).toEqual({ title: 'Save memo', run: 'save', data: { text: 'x', pinned: false }, confirm: 'Sure?' })
+})
+
+test('error messages are clipped by UTF-8 bytes, not characters', async () => {
+  const long = 'あ'.repeat(400)
+  const boom = defineAction({ name: 'boom', title: 'Boom', run: () => { throw new FrameworkError('EXECUTION_FAILED', long) } })
+  const adapter = createAdapter(defineExtension({ name: 'x', actions: [boom], search: () => { throw new FrameworkError('EXECUTION_FAILED', long) } }))
+  const toastResult = (await adapter.actions!.boom!(null, ctx)) as { text: string }
+  expect(new TextEncoder().encode(toastResult.text).length).toBeLessThanOrEqual(512)
+  const rows = (await adapter.search!('q', { limit: 5 })) as { title: string }[]
+  expect(new TextEncoder().encode(rows[0]!.title).length).toBeLessThanOrEqual(512)
 })
