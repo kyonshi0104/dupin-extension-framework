@@ -89,7 +89,7 @@ async function create(dir: string, templateName = 'basic'): Promise<number> {
     type: 'module',
     keywords: ['dupin-extension'],
     source: 'src/extension.ts',
-    scripts: { build: 'dupin-fw build', check: 'dupin-fw check', test: 'bun test', typecheck: 'tsc --noEmit' },
+    scripts: { build: 'dupin-fw build', check: 'dupin-fw check', dev: 'dupin-fw dev', test: 'bun test', typecheck: 'tsc --noEmit' },
     dependencies: { '@dupin/framework': frameworkSpec },
     devDependencies: { '@types/bun': 'latest', typescript: '^5.9.0' },
     dupin: { title: name, keyword: info.keyword, main: 'dist/main.js', ...info.dupin },
