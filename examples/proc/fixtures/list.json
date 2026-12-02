@@ -1,0 +1,85 @@
+{
+	"fixture": 1,
+	"description": "Lists processes from ps and terminates one.",
+	"environment": {
+		"now": "2026-01-01T09:00:00Z",
+		"seed": 1,
+		"locale": "en-GB",
+		"timeZone": "UTC",
+		"theme": "dark",
+		"window": {
+			"width": 680,
+			"scale": 2
+		}
+	},
+	"replies": {
+		"exec": [
+			{
+				"profile": "processes",
+				"status": 0,
+				"stdout": "  1  0.1  8192 /sbin/launchd\n 42 12.5 204800 /Applications/Foo.app/Foo\n",
+				"stderr": ""
+			},
+			{
+				"profile": "terminate",
+				"status": 0,
+				"stdout": "",
+				"stderr": ""
+			}
+		]
+	},
+	"steps": [
+		{
+			"query": "foo",
+			"expect": {
+				"rows": [
+					{
+						"accessories": [
+							{
+								"text": "12.5%"
+							},
+							{
+								"text": "200 MB"
+							}
+						],
+						"actions": [
+							{
+								"run": {
+									"action": "terminate",
+									"data": {
+										"pid": 42
+									}
+								},
+								"title": "Terminate"
+							}
+						],
+						"id": "42",
+						"keywords": [
+							"42"
+						],
+						"subtitle": "pid 42",
+						"title": "Foo"
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"activate": "Terminate",
+			"expect": {
+				"effect": {
+					"run": {
+						"action": "terminate",
+						"data": {
+							"pid": 42
+						}
+					}
+				},
+				"invalidated": true,
+				"toasts": [
+					"Sent TERM to 42"
+				]
+			}
+		}
+	]
+}

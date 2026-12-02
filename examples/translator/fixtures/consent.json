@@ -1,0 +1,36 @@
+{
+	"fixture": 1,
+	"description": "Until the network access is allowed, translating answers nothing and leaves the request to Dupin.",
+	"environment": {
+		"now": "2026-01-01T09:00:00Z",
+		"seed": 1,
+		"locale": "en-GB",
+		"timeZone": "UTC",
+		"theme": "dark",
+		"window": {
+			"width": 680,
+			"scale": 2
+		}
+	},
+	"replies": {
+		"consent": {
+			"http:https://api.mymemory.translated.net": "pending"
+		}
+	},
+	"steps": [
+		{
+			"query": "translate Hello",
+			"expect": {
+				"error": {
+					"code": "search-threw",
+					"column": 16,
+					"file": "dupin",
+					"hint": "Catch the error inside search, or return an item that explains the problem.",
+					"line": 18,
+					"message": "search threw DupinError: Allow the extension to GET requests to https://api.mymemory.translated.net first."
+				},
+				"rows": []
+			}
+		}
+	]
+}

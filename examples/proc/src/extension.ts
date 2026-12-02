@@ -5,7 +5,7 @@ const terminate = defineAction({
   title: 'Terminate',
   input: { pid: { type: 'number', required: true } },
   async run({ input, sdk }) {
-    const result = await sdk.exec.run('terminate', { pid: input.pid })
+    const result = await sdk.exec.run('terminate', { pid: String(input.pid) })
     sdk.items.invalidate()
     return toast(result.code === 0 ? `Sent TERM to ${input.pid}` : `kill failed (${result.code})`)
   },

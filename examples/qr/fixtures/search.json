@@ -1,0 +1,76 @@
+{
+	"fixture": 1,
+	"description": "A query becomes a QR link row; a blank query answers nothing.",
+	"environment": {
+		"now": "2026-01-01T09:00:00Z",
+		"seed": 1,
+		"locale": "en-GB",
+		"timeZone": "UTC",
+		"theme": "dark",
+		"window": {
+			"width": 680,
+			"scale": 2
+		}
+	},
+	"steps": [
+		{
+			"query": "hello world",
+			"expect": {
+				"rows": [
+					{
+						"actions": [
+							{
+								"title": "Open URL",
+								"url": "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=hello%20world"
+							},
+							{
+								"run": {
+									"action": "copy_link",
+									"data": {
+										"size": 300,
+										"text": "hello world"
+									}
+								},
+								"title": "Copy image link"
+							},
+							{
+								"copy": "hello world",
+								"title": "Copy text"
+							}
+						],
+						"id": "#0",
+						"subtitle": "Enter opens the image",
+						"title": "QR code for “hello world”"
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"activate": "Copy image link",
+			"expect": {
+				"clipboard": [
+					"https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=hello%20world"
+				],
+				"effect": {
+					"run": {
+						"action": "copy_link",
+						"data": {
+							"size": 300,
+							"text": "hello world"
+						}
+					}
+				},
+				"toasts": [
+					"Link copied"
+				]
+			}
+		},
+		{
+			"query": "",
+			"expect": {
+				"rows": []
+			}
+		}
+	]
+}

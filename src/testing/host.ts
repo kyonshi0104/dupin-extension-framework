@@ -21,7 +21,7 @@ export interface MockHostOptions {
   /** Answers by exact URL, or a function for anything else. */
   readonly http?: Record<string, HttpReply> | ((url: string, init?: { method?: string; body?: unknown }) => HttpReply | undefined)
   /** Output of `exec.run`, by profile name or a function. */
-  readonly exec?: Record<string, { code?: number; stdout?: string; stderr?: string }> | ((profile: string, inputs?: Record<string, string | number>) => { code?: number; stdout?: string; stderr?: string } | undefined)
+  readonly exec?: Record<string, { code?: number; stdout?: string; stderr?: string }> | ((profile: string, inputs?: Record<string, string>) => { code?: number; stdout?: string; stderr?: string } | undefined)
   /** Records already stored, oldest first. */
   readonly storage?: readonly Json[]
 }
@@ -108,7 +108,10 @@ export function createMockHost(options: MockHostOptions = {}): MockHost {
     http,
     files: unavailable('files'),
     exec: {
-      run: async (profile: string, inputs?: Record<string, string | number>) => {
+      run: async (profile: string, inputs?: Record<string, string>) => {
+        for (const [key, value] of Object.entries(inputs ?? {})) {
+          if (typeof value !== 'string') throw new MockDupinError('invalid', `${key}: must be text.`)
+        }
         const reply = typeof options.exec === 'function' ? options.exec(profile, inputs) : options.exec?.[profile]
         if (!reply) throw new MockDupinError('unavailable', `no mock exec reply for ${profile}`)
         return { code: reply.code ?? 0, signal: null, timedOut: false, stdout: reply.stdout ?? '', stderr: reply.stderr ?? '' }

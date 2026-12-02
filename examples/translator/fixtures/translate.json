@@ -1,0 +1,132 @@
+{
+	"fixture": 1,
+	"description": "Translates with the preference language, an explicit one, and helps while input is unfinished.",
+	"environment": {
+		"now": "2026-01-01T09:00:00Z",
+		"seed": 1,
+		"locale": "en-GB",
+		"timeZone": "UTC",
+		"theme": "dark",
+		"window": {
+			"width": 680,
+			"scale": 2
+		}
+	},
+	"replies": {
+		"http": [
+			{
+				"request": {
+					"method": "GET",
+					"url": "https://api.mymemory.translated.net/get?q=Hello%20World&langpair=en|ja"
+				},
+				"response": {
+					"status": 200,
+					"json": {
+						"responseData": {
+							"translatedText": "こんにちは世界"
+						}
+					}
+				}
+			},
+			{
+				"request": {
+					"method": "GET",
+					"url": "https://api.mymemory.translated.net/get?q=Hello%20World&langpair=en|fr"
+				},
+				"response": {
+					"status": 200,
+					"json": {
+						"responseData": {
+							"translatedText": "Bonjour le monde"
+						}
+					}
+				}
+			}
+		]
+	},
+	"preferences": {
+		"lang": "ja"
+	},
+	"steps": [
+		{
+			"query": "translate Hello World",
+			"expect": {
+				"rows": [
+					{
+						"actions": [
+							{
+								"copy": "こんにちは世界",
+								"title": "Copy"
+							}
+						],
+						"id": "#0",
+						"subtitle": "en → ja",
+						"title": "こんにちは世界"
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"query": "translate Hello World -l fr",
+			"expect": {
+				"rows": [
+					{
+						"actions": [
+							{
+								"copy": "Bonjour le monde",
+								"title": "Copy"
+							}
+						],
+						"id": "#0",
+						"subtitle": "en → fr",
+						"title": "Bonjour le monde"
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"query": "translate",
+			"expect": {
+				"rows": [
+					{
+						"actions": [],
+						"id": "#0",
+						"subtitle": "Type the text to translate",
+						"title": "translate <text>"
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"query": "translate Hi -l english",
+			"expect": {
+				"rows": [
+					{
+						"actions": [],
+						"id": "#0",
+						"subtitle": "translate --lang",
+						"title": "language must be a two-letter code"
+					}
+				],
+				"selected": 0
+			}
+		},
+		{
+			"query": "",
+			"expect": {
+				"rows": [
+					{
+						"actions": [],
+						"id": "#0",
+						"subtitle": "Translate text",
+						"title": "translate"
+					}
+				],
+				"selected": 0
+			}
+		}
+	]
+}
