@@ -52,9 +52,17 @@ export default defineExtension({
 })
 ```
 
+Writing to the clipboard from an action is a Dupin capability, so the package needs to declare it. Add this to the `dupin` block of `package.json` (Dupin asks the user to allow it the first time the action runs):
+
+```json
+{ "dupin": { "capabilities": { "clipboard": ["write"] } } }
+```
+
+Without the declaration, the action fails with a `DupinError` and Dupin reports that the extension doesn't declare `clipboard:write`. See [Manifest and build](manifest-and-build#capabilities) for every capability.
+
 `dupin-fw build` bundles `src/extension.ts` into a single minified ES module (`dist/main.js`) with the exact named exports Dupin expects (`search`, `actions`, `views`, `items`). You can drop down to the raw Dupin SDK at any time via `sdk` and `native`.
 
-## Get started
+## Quick start
 
 `@dupin/framework` is not published to npm yet. Clone the repository and run the CLI directly with [Bun](https://bun.sh):
 

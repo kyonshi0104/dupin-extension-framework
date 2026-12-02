@@ -1,6 +1,6 @@
 # Views and Forms
 
-A **view** is a page Dupin pushes above the result list when the user triggers a push action. A view can render a list, a detail pane, or a form. `defineView` defines a page with typed, validated state. `defineForm` handles the common form case by registering both the form view and its submit action, with built-in field validation and typed form values.
+A **view** is a page Dupin pushes above the result list when the user chooses a row action. A view can render a list, a detail pane, or a form. `defineView` defines a page with typed, validated state. `defineForm` handles the common form case by registering both the form view and its submit action, with built-in field validation and typed form values.
 
 ## Minimal example
 
@@ -66,15 +66,16 @@ export default defineExtension({
 })
 ```
 
-Register views in `views: [...]` and forms in `forms: [...]` on `defineExtension`. When using `src/extension.ts`, `dupin-fw build` exports `views` and `actions` automatically.
+Register views in `views: [...]` and forms in `forms: [...]` on `defineExtension`. In your entry module you must export the generated `views` and `actions` (the `dupin-fw build` entry for `src/extension.ts` does this for you); `validateManifest` reports a `missing-export` error otherwise.
 
 ## How pages work in Dupin
 
 - A row action `{ title, push: { view, state } }` opens `views[view]` on a new page. Build these with `.push()`.
 - Dupin stores `state` (at most 16 KiB JSON, nested at most 16 levels deep) with the page and passes it back as `ctx.state` to the view and to actions triggered from that page.
 - Up to **8 pages** can be open at once. Pressing Esc closes the top page.
-- Like `search`, a view runs whenever the page's query or state changes, has a **2-second** timeout, and runs in a fresh JavaScript engine. Keep page state in `state` rather than module variables.
-- Action handlers (including form submits) have a **30-second** timeout and can perform writes, mutating requests, and external commands.
+- Like `search`, a view runs again whenever the page's query (the text typed on the page) or state changes. It may only read, and write its own `storage`, and it is stopped after **2 seconds**.
+- Each call starts with a fresh JavaScript engine, so module variables do not persist. Keep what a page needs in its state.
+- Action handlers (including form submits) can write, send requests, and run programs. They are stopped after **30 seconds**.
 
 The framework validates the serialized byte size of page state (16,384 UTF-8 bytes), but does not track open page count or nesting depth.
 
@@ -113,7 +114,7 @@ Page state is validated against `input` on every render:
 When an action returns `{ type: 'replaceState', state }`, Dupin re-renders the view with the new state and the framework validates it against `input` again. Passing unknown keys or missing required fields causes the view to render an error row.
 :::
 
-### Return shapes
+### What a view can return
 
 `render` returns a Dupin `View`:
 
@@ -187,6 +188,8 @@ detail.push({ id: '1' })
 // detail.push({}) // type error: id is required
 ```
 
+Missing a required field is a compile error (see `tests/types/api.test-d.ts`).
+
 Opening a view from an action handler:
 
 ```ts
@@ -246,7 +249,7 @@ Before calling `submit`, `<name>_submit` validates every field:
 | `select` | Must match one of the declared option values. | `Choose one of the options` |
 | `text` / `textarea` (`required: true`) | `value.trim()` must be non-empty. | `Required` |
 
-If any field fails, `submit` is not called and Dupin displays the returned `{ type: 'fieldErrors', errors }` next to each field. Note that required text fields are trimmed for the emptiness check, but the untrimmed string is passed to `submit`. For custom or cross-field validation, return `{ type: 'fieldErrors', errors }` from `submit` (each message is a single line, up to 256 bytes).
+If any field fails, `submit` is not called and Dupin displays the returned `{ type: 'fieldErrors', errors }` next to each field. Note that required text fields are trimmed for the emptiness check, but the untrimmed string is passed to `submit`. The messages are fixed English strings; for different or cross-field messages, return `{ type: 'fieldErrors', errors }` from `submit` (each message is a single line, up to 256 bytes). A non-required text value is passed through as typed, including an empty string.
 
 ### Typed values
 
@@ -277,9 +280,9 @@ const edit = defineForm({
 
 Note that `required` affects runtime validation only; text fields are always typed as `string`.
 
-### Dynamic initial values with `defaults`
+### Initial values with `defaults`
 
-`defaults` runs when the form renders and overrides static field `default` values (returning `undefined` for a field keeps its static default). Combine `input` and `defaults` to build edit forms:
+`defaults` runs when the form renders. A value you return overrides the field's `default`, and returning `undefined` for a field keeps its own default. Use it to edit an existing record, with the ID carried in the page state:
 
 ```ts
 const rename = defineForm({
@@ -298,7 +301,7 @@ const rename = defineForm({
 })
 
 rename.push({ id: 'abc' })
-// { title: 'Rename', push: { view: 'rename', state: { id: 'abc' } } }
+// row action: { title: 'Rename', push: { view: 'rename', state: { id: 'abc' } } }
 ```
 
 ### Opening a form
@@ -312,7 +315,7 @@ For a form without `input`, call `form.push({})`.
 
 ### Writing a form by hand
 
-When a form needs dynamic fields or custom title logic that depends on storage, return a raw `form` view from `defineView` and handle submission with `defineAction` (as in `migrations/notes`):
+`defineForm` does not cover every case: for instance a custom field-error check that needs storage, or a form whose fields or title depend on stored data. You can return a `form` view from `defineView` and handle the submit with `defineAction`. This is `migrations/notes`:
 
 ```ts
 const edit = defineView({
@@ -346,36 +349,41 @@ const save = defineAction({
     label: { type: 'string', default: 'none' },
   },
   async run({ input, ctx, sdk }) {
-    // ctx.state holds the page state ({ id?: string })
+    // ctx.state is the page state, here { id?: string }
+    // ...
     if (duplicate) return { type: 'fieldErrors', errors: { title: 'Another note has this title' } }
+    // ...
     return pop(editing ? 'Saved' : 'Note added')
   },
 })
 ```
 
-When writing a form by hand:
+Rules for the hand-written form:
 
-- List **every** field ID in the submit action's `input` schema. Dupin sends all field values, and any undeclared key fails with `INVALID_PAYLOAD`.
-- Action schemas treat `''` as a valid `string`; trim and check for blank strings yourself if needed.
-- Register both the view in `views` and the submit action in `actions`.
-- Read `ctx.state` in `run` to access the page state passed when the form was pushed.
+- Dupin calls `actions[submit](values, ctx)` with one value per field ID. The action's `input` schema must list **every** field ID. An ID missing from the schema is an `INVALID_PAYLOAD` error (`unknown field`), shown as a toast.
+- Dupin's own check is "required fields hold more than spaces". The empty string `''` would still pass the action's `required: true` (action schemas treat `''` as a valid `string`). Trim and check yourself if it matters.
+- The action's name (`save.name`) is the `submit` value. Register the action in `actions` and the view in `views`.
+- Checkbox values arrive as booleans, and selects as the chosen option `value`.
+- Use `ctx.state` in the action to find out which record the form was opened for.
 
 ## Effects
 
-Action and form submit handlers return an `ActionEffect` (or `void`). Effects apply only while the page where the action was triggered is still open.
+Action and form submit handlers return an `ActionEffect` (or nothing). Dupin applies it **only while the page the action was chosen on is still on screen**; an effect is dropped if the user has already left that page.
 
 | Effect | Builder / Shape | Behavior |
 | --- | --- | --- |
-| `toast` | `toast(text)` | Shows a single-line toast (up to 512 bytes). |
+| `toast` | `toast(text)` | Shows a one-line message (at most 512 bytes). |
 | `hide` | `hide()` | Hides the panel. |
 | `pop` | `pop()` or `pop('Saved')` | Closes the current page, optionally with a toast. |
 | `push` | `view.effect(input, extra?)`, `form.effect(input)` | Pushes a new page (up to 8 open). |
-| `refresh` | `{ type: 'refresh', toast? }` | Re-runs the current view or search. |
+| `refresh` | `{ type: 'refresh', toast? }` | Asks the page's view (or the search) again. Use it after a change the list should show. |
 | `replaceState` | `{ type: 'replaceState', state, toast? }` | Updates the current page's state (up to 16 KiB JSON) and re-renders. |
 | `fieldErrors` | `{ type: 'fieldErrors', errors }` | Shows inline errors next to form fields. |
-| `paste` / `enter` | `{ type: 'paste' }`, `{ type: 'enter', command, query? }` | Pastes clipboard content or switches to another command. |
+| `paste` / `enter` | `{ type: 'paste' }`, `{ type: 'enter', command, query? }` | Pastes what the action copied, or enters another command. |
 
-Example of paginating a view in place with `replaceState`:
+Only `toast`, `hide`, and `pop` have helpers. Write `refresh` and `replaceState` as literals (the type is checked against Dupin's `ActionEffect`).
+
+`replaceState` is how you build a page that changes without reopening:
 
 ```ts
 const next = defineAction({
@@ -386,11 +394,11 @@ const next = defineAction({
 })
 ```
 
-Ensure the page's view declares `{ page: { type: 'number', default: 0 } }` in its `input`.
+The page's view must accept that state in its `input` (`{ page: { type: 'number', default: 0 } }`).
 
-## Rows, sections, and detail panes
+## Rows that lead to views
 
-Rows returned from `search` or a list view are Dupin `Item` objects. `row()` validates the fields that would cause Dupin to reject the entire response:
+The rows you return from `search` or a view are Dupin `Item` objects. `row()` checks the fields Dupin would reject the whole answer for:
 
 | Field | Limit |
 | --- | --- |
@@ -398,11 +406,13 @@ Rows returned from `search` or a list view are Dupin `Item` objects. `row()` val
 | `subtitle` | Up to 2,048 bytes (checked by `row()`). |
 | `id` | Up to 128 bytes, unique per response (checked by `row()`). |
 | `actions` | Up to 8, including implicit `url` and `text` actions (`row()` checks `actions.length`). |
-| `accessories` | Up to 3: `{ text }`, `{ tag }` (single line, up to 64 bytes), `{ freshness: ms }`, or `{ state: 'offline' \| 'stale' }`. |
-| `detail` | Side preview pane shown while the row is selected (`image?`, `markdown?` up to 32 KiB, `metadata?` up to 12 entries). |
+| `accessories` | Up to 3: `{ text }`, `{ tag }` (single line, up to 64 bytes), `{ freshness: Date.now()-style ms }`, or `{ state: 'offline' \| 'stale' }`. |
+| `detail` | `{ image?, markdown?, metadata? }`, a side preview pane shown while the row is selected. Markdown up to 32 KiB, metadata up to 12 entries. |
 | `section` | Section heading, up to 128 bytes. |
 
-Use `section(title, items)` or plain `{ sections: [...] }` objects to group rows:
+`row()` throws a `RangeError` when a checked field is too long, so an oversized title fails in your tests. Enter runs the row's first action (Open URL when `url` is set, then Copy when `text` is set, then `actions` in order), so put the `.push()` first when it should be the default.
+
+Sections group rows. Use the `section(title, items)` helper (which builds `{ title, items }`) or plain `{ sections: [...] }` objects:
 
 ```ts
 return {
@@ -426,28 +436,32 @@ return {
 }
 ```
 
-Note the difference between a row's `detail` pane (a side preview shown while browsing a list) and a detail **view** (a full page opened via `.push()`).
+`client.search()` flattens sections and sets each item's `section` to its section title unless the item already has one.
 
-## Error handling
+A row's `detail` pane is separate from a detail **view**: the pane previews the selected row in the list, and a detail view is a full page opened by `.push()`. `migrations/repo` sets `detail: { metadata: [...] }` on its catalog items, and `migrations/notes` uses `{ tag: 'Pinned' }` accessories.
 
-| Source | Error | Result in Dupin |
+## Errors and how they surface
+
+| Where | `FrameworkError` thrown | What the user sees |
 | --- | --- | --- |
-| `view.push` / `form.push` with invalid input or >16 KiB state | `INVALID_PAYLOAD` or `MISSING_ARGUMENT` | Error row (clipped to 500 UTF-8 bytes) |
-| `render` throwing a `FrameworkError` | Any | Single error row replaces the page |
-| `submit` throwing a `FrameworkError` | Any | Toast (clipped to 500 UTF-8 bytes) |
-| Duplicate view/form name, or duplicate `<name>_submit` | `DUPLICATE_ACTION` | Thrown by `createAdapter` at load/build time |
-| Invalid `defineForm` field count, field ID, or submit name | `INVALID_ARGUMENT` | Thrown at module load time |
+| Building a row in `search` (`view.push` / `form.push` with bad input or oversized state) | `INVALID_PAYLOAD` or `MISSING_ARGUMENT` | An error row (title = message, clipped to 500 UTF-8 bytes). |
+| `render` (a view or a form) | Any, including state validation errors | An error row replaces the page. |
+| An action or form `submit` | Any | A toast (clipped to 500 UTF-8 bytes). |
+| Duplicate view names (views and forms share one namespace) | `DUPLICATE_ACTION` (`view "x" is registered twice`) | Thrown when `createAdapter` runs, so the build fails. |
+| Duplicate action names, including a form's `<name>_submit` | `DUPLICATE_ACTION` | The same. |
+| State larger than 16,384 bytes (UTF-8 of the JSON) | `INVALID_PAYLOAD` (`payload of "x" exceeds 16384 bytes`) | As above, depending on where it was built. |
+| Bad `defineForm` definition (field count, field ID, submit name) | `FrameworkError('INVALID_ARGUMENT')` | Thrown at module load. |
 
-Non-`FrameworkError` exceptions (such as `RangeError` from `row()` or host `DupinError`) propagate to Dupin.
+Errors that are not `FrameworkError` (a `RangeError` from `row()`, an `sdk` failure) propagate to Dupin, which reports them.
 
 ## Testing views and forms
 
-`createTestClient` renders views and submits forms without Dupin:
+`createTestClient` renders views and submits forms without Dupin. State is passed as-is (views are not JSON round-tripped). A view that throws a `FrameworkError` returns its error rows, as in Dupin.
 
 | Method | Behavior |
 | --- | --- |
-| `client.view(def, state?, query?)` | Renders a `defineView` or `defineForm` page (state is passed as-is). |
-| `client.submit(form, values, state?)` | Runs `<name>_submit` with built-in form validation and returns the effect. |
+| `client.view(def, state?, query?)` | Renders a `defineView` or `defineForm` page. Throws if the extension has no `views` or the name is unknown. |
+| `client.submit(form, values, state?)` | Runs the form's submit through the real validation and returns the effect. |
 | `client.action(def, payload)` | Runs an action with a validated payload. |
 | `client.run(name, data, { query?, state? })` | Runs an action by name with raw data (useful for hand-written forms). |
 
@@ -468,15 +482,33 @@ expect(await client.submit(edit, { title: ' ', kind: 'b', pin: false })).toEqual
   type: 'fieldErrors',
   errors: { title: 'Required' },
 })
+expect(await client.submit(edit, { title: 'T', kind: 'zzz', pin: false })).toMatchObject({ type: 'fieldErrors' })
+
+const rows = await client.search('')
+expect(rows[0]?.actions?.[1]).toEqual({ title: 'Open detail', push: { view: 'detail', state: { id: '1' } } })
 ```
 
-## Constraints and pitfalls
+For a hand-written form, call `client.run('save', { title: 'x' }, { state: { id: 'abc' } })`. Check stored data with `client.host.stored()`.
 
-- **State size:** Page state is capped at 16 KiB JSON and validated on every render. Pass record IDs in state and load full records from `sdk.storage` inside `render`. See [Concepts](concepts.md#dupin-runtime-constraints-at-a-glance) for general QuickJS constraints.
-- **Shared namespaces:** Views and forms share one namespace; `<name>_submit` shares the action namespace.
-- **Untrimmed form values:** `defineForm` trims `required` text fields only for validation, not before passing them to `submit`.
-- **Select sync:** Submitted `select` values are rejected if they no longer match a declared option.
-- **Default action order:** Place `.push()` first in `actions` if pressing Enter should open the view.
+## Dupin runtime constraints
+
+The shared constraints (fresh engine per call, no `TextEncoder`, timers, `console`, or `Intl`, size limits) are in [Concepts](concepts.md#dupin-runtime-constraints-at-a-glance). Specific to views and forms:
+
+- Page state is at most 16 KiB (`data` of an action is at most 4 KiB), and there can be at most 8 open pages.
+- Views have a 2-second budget. Reads are fine; writes should happen in actions.
+- Do not store large records in page state. Pass an ID and read the record in `render`, as the notes migration does.
+
+## Gotchas
+
+- Page state is validated against the view's `input` on every render. Unknown keys fail, so a `replaceState` with extra keys breaks a view that has a schema.
+- Views and forms share one namespace, and a form's `<name>_submit` shares the action namespace.
+- `defineForm`'s `required` trims the value for the check but does not trim the value passed to `submit`.
+- A form's select value is rejected unless it matches an option, so keep options and any stored value in sync.
+- A hand-written form's action must list every form field in its `input`.
+- Place `.push()` first in `actions` if you want Enter to open the page.
+- `refresh` and `replaceState` have no helpers. Write them as literals.
+- An effect is dropped if the user has already left the page it was chosen on.
+- Do not put large data into state: 16 KiB is the limit, and each push also validates it.
 
 ## See also
 

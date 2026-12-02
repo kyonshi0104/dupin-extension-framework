@@ -37,7 +37,7 @@ bun run check       # bundle + validate package.json
 
 Available `dupin-fw` commands: `create`, `build`, `check`, `dev`, `types`, `test`, and `docs` (`docs` prints a Markdown reference generated from `src/extension.ts`). The build produces a single minified ES module (`dist/main.js`). Commit `dist/main.js` to your repository—Dupin installs extensions directly from Git without running a build step.
 
-## Overview
+## What you get
 
 | Area | API |
 | --- | --- |

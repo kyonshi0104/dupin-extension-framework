@@ -83,7 +83,7 @@ An object schema maps field names to `FieldSpec` objects:
 
 Arrays, nested objects, enums, and nullable types are not supported by the schema. For richer data, pass a lookup ID or a JSON-encoded string, keeping the serialized payload under 4 KiB.
 
-### `InferInput` vs. `InferPayload`
+### `InferInput` versus `InferPayload`
 
 A schema produces two types that differ for fields with a `default`:
 
@@ -153,7 +153,7 @@ Internally, scalar values are validated as a single-field schema named `value`, 
 
 ## Name rules and registration
 
-Action names must match `[A-Za-z0-9_$]{1,64}`. Invalid names throw `FrameworkError('INVALID_ARGUMENT')` from `defineAction` at module load time.
+Action names must match `[A-Za-z0-9_$]{1,64}`. The name is the identity: it is the key Dupin looks up when a row action is chosen. Invalid names throw `FrameworkError('INVALID_ARGUMENT')` from `defineAction` at module load time.
 
 `createAdapter` registers actions from three sources into a single table:
 
@@ -165,7 +165,7 @@ Registering two actions with the same name (or registering the same action twice
 
 Any key present in `native.actions` overrides the generated entry silently.
 
-## Runtime validation
+## Validation at run time
 
 Because `data` crosses a serialization boundary through Dupin, the adapter validates it again before calling `run`:
 
@@ -221,7 +221,7 @@ All other effects are plain Dupin `ActionEffect` objects:
 | `fieldErrors` | `{ type: 'fieldErrors', errors: Record<string, string> }` | Displays per-field validation errors on a form (single line, up to 256 bytes each). |
 | `enter` | `{ type: 'enter', command, query? }` | Switches to another command (by alias or package name) with an optional pre-filled `query`. |
 
-Effects apply only while the page where the action was triggered is still on screen; if the user has navigated away, Dupin drops the effect.
+Effects that move or change a page (`push`, `pop`, `refresh`, `replaceState`) also accept a `toast`. An effect lands only while the page where the action was triggered is still on screen; if the user has navigated away, Dupin drops the effect.
 
 ```ts
 const remove = defineAction({
@@ -243,7 +243,7 @@ return detail.effect({ id: input.id }, { toast: 'Created' })
 
 See [Views and Forms](views-and-forms.md) for details on `push`, `effect`, and form submissions.
 
-## Built-in row actions: `action.*`
+## Action rows: `action.copy`, `paste`, `open`, `reveal`
 
 Not every row action needs a custom handler. Dupin executes these built-in actions directly without invoking your extension:
 
@@ -256,7 +256,7 @@ Not every row action needs a custom handler. Dupin executes these built-in actio
 
 A row can have at most 8 actions, including the implicit actions Dupin adds for `url` and `text`. `row()` throws a `RangeError` if `actions.length > 8`. Pressing Enter runs the first action (`url`, then `text`, then `actions` in order).
 
-## Testing actions
+## Testing an action
 
 `createTestClient` runs the real adapter against a mock host and JSON round-trips payloads just like Dupin:
 
@@ -282,18 +282,27 @@ test('save validates and runs', async () => {
 })
 ```
 
-See [Testing](testing.md) for configuring `http`, `exec`, and `storage` mocks, and for writing compile-time type tests with `// @ts-expect-error`.
+`client.action(def, payload)` calls `def.with(payload)` and runs the resulting `data`; `client.run(name, data, { query?, state? })` skips `.with()`, which is how you test the run-time validation. Unlisted host services fail as `unavailable`; give the client `http`, `exec` or `storage` options as needed (see [Testing](testing.md)). Type-level behavior is checked with `// @ts-expect-error` under `bun run typecheck`.
 
-## Constraints and pitfalls
+## Dupin runtime constraints that matter
 
-- **Payload size:** `data` is limited to 4 KiB JSON (enforced in `.with()` as 4,096 UTF-8 bytes) and 16 levels of nesting. Pass an ID and reload large records from `sdk.storage`.
-- **Timeout:** Action handlers are stopped after 30 seconds. See [Concepts](concepts.md#dupin-runtime-constraints-at-a-glance) for general QuickJS runtime constraints.
-- **Unregistered actions:** Forgetting to add an action to `defineExtension({ actions })` still lets `.with()` build a row, but Dupin will fail to find the handler. Testing with `client.action(...)` catches this.
-- **Raw `prefs`:** `prefs` in `run` is the raw Dupin preference object. Call `preferences.parse(prefs)` for typed values.
-- **Strict fields:** `.with()` rejects unknown keys, so pick only the fields declared in `input` when passing data from a larger object.
-- **Form submit names:** `defineForm({ name: 'edit' })` reserves the action name `edit_submit`.
-- **Boolean coercion:** Action schemas do not coerce strings to booleans; `'true'` fails validation for a `boolean` field.
-- **Empty schemas:** Actions without `input` omit `data` from the row action and receive `{}` as `input`.
+The general table is in [Concepts](concepts.md#dupin-runtime-constraints-at-a-glance). Those that bite actions:
+
+- **New engine per call:** nothing from `search` is available in `run`. Put an ID in `data` and reload (for example from `sdk.storage`).
+- **Payload size:** `data` is at most 4 KiB of JSON, nested at most 16 deep. The framework enforces the size (4096 UTF-8 bytes) in `.with()` and fails with `INVALID_PAYLOAD`; it does not check nesting, which a flat schema cannot exceed.
+- **One line:** titles and `confirm` are single lines; row titles are 512 bytes.
+- **Missing globals:** no `TextEncoder`, timers, `console` or `Intl` inside handlers. A handler may use `await` freely, but cannot wait on a timer.
+- **Timeout:** a handler runs for at most 30 seconds.
+
+## Gotchas
+
+- **Unregistered actions:** forgetting to add an action to `defineExtension({ actions })` still lets `.with()` build a row, but Dupin calls a name that does not exist. Testing with `client.action(...)` catches this.
+- **Copies:** the `data` you read is a copy. Mutating `input` does nothing for the next call.
+- **Raw `prefs`:** `prefs` in `run` is the raw preference object. Use `extension.preferences.parse(prefs)` for typed values.
+- **Strict fields:** `.with()` rejects unknown fields too, so passing extra properties from a bigger object fails; pick the fields.
+- **Form submit names:** `defineForm({ name: 'edit' })` already registers `edit_submit`; do not reuse that name for an action.
+- **Booleans:** a boolean field only accepts real booleans; `'true'` fails validation.
+- **Empty schemas:** an action with no `input` carries no `data` at all; its handler's `input` is `{}`.
 
 ## See also
 

@@ -2,7 +2,7 @@
 
 Index of all public exports from `@dupin/framework` and its subpaths. Unless noted otherwise, import from `@dupin/framework`.
 
-All framework handlers receive a **single object argument**. See [Concepts](concepts.md) for the execution model, argument shapes, and error handling.
+All framework handlers receive a **single object argument**. The exceptions are the raw `native` exports and the `defineCatalog` loader's host-facing signature, which use Dupin's own shapes. See [Concepts](concepts.md) for the execution model, argument shapes, and error handling.
 
 ## Extension
 
@@ -34,7 +34,7 @@ search(args: SearchArgs<Pr, St> & PluginContext<Ps>): Rows | Promise<Rows>
 // Rows = SearchResult | Item[]
 ```
 
-`query` is trimmed; `rawQuery` is untrimmed. When combined with `commands`, `search` acts as the hybrid fallback handler and appends rows on empty queries.
+`query` is trimmed; `rawQuery` is untrimmed. When combined with `commands`, `search` acts as the hybrid fallback handler: it runs when no command matches and, on an empty query, its rows follow the command list. Without `search`, an extension with commands is command-only.
 
 ### `toItems`
 
@@ -42,11 +42,11 @@ search(args: SearchArgs<Pr, St> & PluginContext<Ps>): Rows | Promise<Rows>
 function toItems(result: SearchResult | Item[]): Item[]
 ```
 
-Flattens `Item[]`, `{ items }`, or `{ sections }` into a flat `Item[]`, applying each section's title to its items' `section` field unless already set.
+Flattens `Item[]`, `{ items }`, or `{ sections }` into a flat `Item[]`, applying each section's title to its items' `section` field unless already set. Used by the test client.
 
 ### Types
 
-`ExtensionDefinition`, `SearchArgs`, `NativeExports` (`items`, `events`, `filters`, `views`, `actions`), `Rows`, `DupinSDK` (`typeof import('dupin')`), `Adapter`, `AdapterOptions`.
+`ExtensionDefinition`, `SearchArgs`, `NativeExports` (`items`, `events`, `filters`, `views`, `actions`: raw Dupin exports that win over generated ones), `Rows`, `DupinSDK` (`typeof import('dupin')`), `Adapter`, `AdapterOptions`.
 
 ## Errors
 
@@ -76,7 +76,7 @@ type FrameworkErrorCode =
   | 'UNSUPPORTED_API'
 ```
 
-Thrown inside `search`, view, or action handlers, `FrameworkError` is converted into an error row (search/views) or toast (actions). Other exceptions propagate to Dupin. See [Concepts](concepts.md#how-errors-are-classified).
+`message` is `[CODE] text`. Thrown inside `search`, view, or action handlers, `FrameworkError` is converted into an error row (search/views) or toast (actions). Other exceptions propagate to Dupin. See [Concepts](concepts.md#how-errors-are-classified).
 
 ## Actions
 
@@ -89,13 +89,13 @@ defineAction({ name, title, scalar, run }): ScalarActionDef<T>
 
 `input` maps field names to `{ type: 'string' | 'number' | 'boolean', required?, default? }`. `run({ input, ctx, prefs, sdk })` returns an `ActionEffect` or `void`. Names must match `[A-Za-z0-9_$]{1,64}`; payloads are capped at 4 KiB. See [Actions](actions.md).
 
-### `.with()`
+### `ActionDef.with` / `ScalarActionDef.with`
 
 ```ts
 with(payload: InferPayload<S>, extra?: { title?: string; confirm?: string; alternate?: boolean }): Action
 ```
 
-Builds a serializable row action `{ title, run, data?, confirm?, alternate? }`. Omits `data` when `input` is empty. For scalar actions, `.with(value)` accepts the bare value.
+Builds a serializable row action `{ title, run, data?, ...extra }`. Omits `data` when the action has no `input`. For scalar actions, `.with(value)` accepts the bare value. Only `title`, `confirm` and `alternate` are copied from `extra`.
 
 ### Row and effect helpers
 
@@ -131,7 +131,7 @@ defineCommand({ name, description?, args?, commands?, search?, suggest? }): Comm
 
 `search({ values, path, query, rawQuery, limit, prefs, sdk })` handles valid input; `suggest({ missing, partial, ... })` handles incomplete input. Throws `INVALID_ARGUMENT` at load time for invalid names, duplicate subcommands, or invalid/duplicate `short` aliases. See [Commands](commands.md).
 
-### `tokenize`, `route`, and `parseArgs`
+### `parseArgs` and `tokenize`
 
 ```ts
 function tokenize(input: string): Tokenized
@@ -144,7 +144,7 @@ function parseArgs(schema: ArgSchema, tokens: readonly Token[], trailingSpace?: 
 // ParseResult: { status: 'valid'; values } | { status: 'incomplete'; partial; missing } | { status: 'invalid'; errors }
 ```
 
-Standalone query tokenization, command routing, and argument parsing primitives used by the adapter. See [Commands](commands.md).
+The building blocks the adapter uses, useful for unit-testing parsing. `tokenize` never throws. See [Commands](commands.md).
 
 ### Types
 
@@ -169,12 +169,12 @@ defineForm({ name, title, submitTitle?, input?, fields, defaults?, submit }): Fo
 
 `ViewDef`, `ViewOptions`, `ViewArgs`, `FormDef`, `FormOptions`, `FormFields`, `FormValues`, `FormSubmitArgs`.
 
-## Preferences, storage, and catalog
+## Preferences, storage, catalog
 
 ```ts
 definePreferences(declarations): PreferencesDef<V>
-  .declarations: Record<string, PreferenceDeclaration>
-  .parse(raw: Preferences): V
+  .declarations: Record<string, PreferenceDeclaration> // paste into dupin.preferences
+  .parse(raw: Preferences): V // typed; invalid values fall back to defaults
 
 defineStorage<T extends object>(): StorageDef<T>
   .use(backend: DupinSDK['storage']): TypedStorage<T> // { get, set, delete, keys }
@@ -183,7 +183,7 @@ defineCatalog(load: (args: CatalogArgs) => ItemsResult | Promise<ItemsResult>): 
 // CatalogArgs: { cursor, reason, prefs, sdk }
 ```
 
-Preferences support `checkbox`, `select`, and `number` only (up to 16; `string` throws `UNSUPPORTED_API`). Typed storage stores one keyed record per key and scans pages on read. Catalog maps to Dupin's `items` export. See [Preferences, Storage, and Catalog](preferences-storage-catalog.md).
+Preferences support `checkbox`, `select`, and `number` only (up to 16; `string` throws `UNSUPPORTED_API`). Typed storage stores one keyed record per key and scans the store on reads, so keep key counts small. Catalog maps to Dupin's `items` export. See [Preferences, Storage, and Catalog](preferences-storage-catalog.md).
 
 ### Types
 
@@ -202,7 +202,7 @@ definePlugin<E extends object>({
 }): Plugin<E>
 ```
 
-Middleware wraps searches, actions, views, and catalog loads in onion order (plugin middleware runs outermost). Plugin `context()` fields are merged into handler arguments (except catalog) and inferred in free-text `search`. See [Middleware and Plugins](middleware-and-plugins.md).
+Middleware wraps searches, actions, views, and catalog loads in onion order (plugin middleware runs before the extension's own and so outermost); not calling `next()` short-circuits, and calling it twice throws. Plugin `context()` fields are merged into handler arguments (except catalog) and inferred in free-text `search`. See [Middleware and Plugins](middleware-and-plugins.md).
 
 ### Types
 
@@ -231,7 +231,7 @@ function entrySource(extensionPath: string): Promise<string>
 
 - `BuildOptions`: `{ entry?, extension?, outfile, minify?, sourcemap? }`.
 - `BuildResult`: `{ ok, outfile, bytes, exports, diagnostics }`.
-- Bundles to a single ES module with only `'dupin'` external; rejects Node built-ins (`node-builtin`) and unresolved imports (`unresolved-import`). Requires Bun.
+- Bundles to a single ES module with only `'dupin'` external; any Node built-in import (including subpaths such as `fs/promises`) fails with `node-builtin`, and unresolved imports with `unresolved-import`. Pass `extension` (a module whose default export is a `defineExtension()` result) to have the entry generated. Requires Bun.
 
 See [Manifest and Build](manifest-and-build.md).
 
@@ -243,7 +243,8 @@ function manifestFromExtension(extension: ExtensionDefinition, init: ManifestIni
 function generateDocs(extension: ExtensionDefinition, title?: string): string
 ```
 
-- Types: `Diagnostic` (`{ severity, code, message, field?, hint? }`), `ValidateOptions` (`{ extension?, exports?, exists? }`), `ManifestInit`.
+- `validateManifest` checks `package.json` the way `dupin ext check` will. `manifestFromExtension` writes the `dupin` block (preferences, a default 1 MiB storage quota when `storage` is defined, `emptyQuery` when there are commands). `generateDocs` renders Markdown for commands, actions, views and preferences.
+- Types: `Diagnostic` (`{ severity: 'error' | 'warning', code, message, field?, hint? }`), `ValidateOptions` (`{ extension?, exports?, exists? }`), `ManifestInit`.
 
 See [Manifest and Build](manifest-and-build.md).
 

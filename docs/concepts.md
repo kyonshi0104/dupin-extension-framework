@@ -1,8 +1,8 @@
 # Concepts
 
-This page explains how `@dupin/framework` turns a declarative extension definition into the exports Dupin runs, how Dupin's execution model shapes the API, and how errors and escape hatches work.
+This page explains how `@dupin/framework` turns a declarative extension definition into the exports Dupin runs, how Dupin's execution model shapes the API, and how errors and escape hatches work. Read it once before the feature pages; the rest of the documentation assumes this model.
 
-## Architecture layers
+## The layers
 
 A framework extension consists of four layers, each depending only on the layer below it:
 
@@ -23,8 +23,8 @@ Your definitions
 ```
 
 - **Dupin runtime:** Loads the single ES module specified by `dupin.main` in `package.json` and calls its *named* exports (Dupin does not read a `default` export). Every call—a search, an action, a view render, or an `items` load—runs in a fresh JavaScript engine.
-- **Generated entry:** `dupin-fw build` (or `buildExtension({ extension })`) imports `src/extension.ts`, checks which exports `createAdapter` produces, and bundles an entry that exports only those names. Only `dupin` remains external.
-- **`createAdapter`:** Bridges your definition to Dupin's runtime signatures. It returns an `Adapter` object with optional `search`, `items`, `actions`, `views`, `events`, and `filters` properties.
+- **Generated entry:** `dupin-fw build` (or `buildExtension({ extension })`) imports `src/extension.ts`, checks which exports `createAdapter` produces, and bundles an entry that exports only those names. Only `dupin` remains external. If you prefer to write the entry yourself, see the example below.
+- **`createAdapter`:** The only piece that touches Dupin's types. It bridges your definition to Dupin's runtime signatures. It returns an `Adapter` object with optional `search`, `items`, `actions`, `views`, `events`, and `filters` properties.
 - **Your definitions:** Plain data and handler functions with no direct runtime import of `dupin`, which lets [`createTestClient`](testing.md) run them against an in-memory mock host.
 
 If you prefer to write the entry module manually instead of using `src/extension.ts` with `dupin-fw build`:
@@ -46,7 +46,7 @@ export const views = adapter.views
 Export only the names the adapter actually produces. For example, `adapter.actions` is `undefined` when no actions, forms, or `native.actions` are defined, and exporting an `undefined` handler causes a validation error in Dupin. The generated entry avoids this by exporting only `Object.keys(createAdapter(extension))`.
 :::
 
-## Extension definition
+## What an extension is
 
 `defineExtension` returns its argument unchanged with full type inference. Each field maps to Dupin's exports as follows:
 
@@ -69,7 +69,7 @@ Dupin's `events` and `filters` exports do not have framework wrappers; pass them
 
 The adapter includes `search` only when `search` or at least one command is defined, `actions` when at least one action (including form submits, plugin actions, or `native.actions`) exists, and `views` when a view, form, or `native.views` exists.
 
-## Execution model: fresh engine per call
+## The execution model: a fresh engine per call
 
 Dupin starts a fresh QuickJS engine for every invocation. This has three practical implications:
 
@@ -85,9 +85,9 @@ Dupin starts a fresh QuickJS engine for every invocation. This has three practic
 | `storage` / `sdk.storage` | Extension, persistent | Manifest `quotaBytes` | Persistent data across calls |
 | Preferences | User settings | Up to 16 declarations | Extension configuration |
 
-Because rows are serialized to JSON and passed to Dupin, a row cannot hold a JavaScript closure. Instead, a row references an action by name and JSON payload (`{ run: 'remove', data: { id: 'r7' } }`), and Dupin invokes that handler later in a new engine.
+Because rows are serialized to JSON and passed to Dupin, a row cannot hold a JavaScript closure: a row never says "run this closure". Instead, a row references an action by name and JSON payload (`{ run: 'remove', data: { id: 'r7' } }`), and Dupin invokes that handler later in a new engine.
 
-### Handler argument shape
+### The handler argument shape
 
 Every framework handler receives a single object argument rather than positional parameters:
 
@@ -115,10 +115,10 @@ defineCatalog(({ cursor, reason, prefs, sdk }) => items)
 
 Two important details:
 
-- **`prefs` is automatically parsed only in free-text `search`.** When `preferences: definePreferences(...)` is set, free-text `search` receives the typed, defaulted object. In commands, actions, views, forms, catalog loaders, and middleware, `prefs` is Dupin's raw `ctx.preferences`. Call `preferences.parse(prefs)` in those handlers. See [Preferences, Storage, and Catalog](preferences-storage-catalog.md).
+- **`prefs` is automatically parsed only in free-text `search`.** When `preferences: definePreferences(...)` is set, free-text `search` receives the typed, defaulted object. In commands, actions, views, forms, catalog loaders, and middleware, `prefs` is Dupin's raw `ctx.preferences`. Call `preferences.parse(prefs)` in those handlers (or keep the definition in a module-level constant and call `.parse(prefs)` inside the handler). See [Preferences, Storage, and Catalog](preferences-storage-catalog.md).
 - **Plugin context fields are typed only in free-text `search`.** Other handlers (except catalog) still receive those fields at runtime, but their TypeScript signatures do not include them. See [Middleware and Plugins](middleware-and-plugins.md).
 
-### Why actions are names and JSON data
+### Why actions are names plus JSON data, never closures
 
 When a user selects a row action, Dupin invokes `actions[run](data, ctx)` in a fresh engine. `defineAction` keeps both sides of that boundary aligned:
 
@@ -137,7 +137,7 @@ remove.with({ id: 'r7' }, { confirm: 'Delete this memo?' })
 // { title: 'Delete', run: 'remove', data: { id: 'r7' }, confirm: 'Delete this memo?' }
 ```
 
-`.with()` validates the payload when building the row, and the adapter validates it again when Dupin invokes the action. See [Actions](actions.md).
+A function cannot cross the boundary between engines, so the framework makes the only representable thing the easy thing. `.with()` validates the payload when building the row, so a typo fails in `search`, where you can see it. The adapter validates again when Dupin invokes the action, because that data crossed a process boundary, and the handler receives it re-validated in a brand new engine. See [Actions](actions.md).
 
 ## How errors are classified
 
@@ -156,7 +156,7 @@ remove.with({ id: 'r7' }, { confirm: 'Delete this memo?' })
 
 Definition-time errors (`defineAction`, `defineCommand`, `defineForm`, `definePreferences`, and duplicate registrations in `createAdapter`) throw immediately when the module loads, so builds and tests catch them early. Note that `row()` limit violations throw a standard `RangeError` rather than `FrameworkError`.
 
-### How errors surface in Dupin
+### How an error becomes a row or a toast
 
 The adapter catches only **`FrameworkError`** instances:
 
@@ -188,7 +188,7 @@ try {
 The adapter clips error titles and toasts to 500 UTF-8 bytes (and hint subtitles to 2,000 UTF-8 bytes) using its own UTF-8 byte counter (`clipBytes`), appending `…` without splitting multi-byte characters. This keeps translated error messages within Dupin's 512-byte title/toast and 2,048-byte subtitle limits.
 :::
 
-## Features intentionally omitted
+## What the framework deliberately does not expose
 
 `@dupin/framework` mirrors the Dupin QuickJS runtime rather than abstracting over missing platform APIs:
 
@@ -202,13 +202,13 @@ The adapter clips error titles and toasts to 500 UTF-8 bytes (and hint subtitles
 | Dynamic capability grants | Capabilities must be declared statically in `package.json` | Declare them in the manifest; see [Manifest and Build](manifest-and-build.md) |
 | Closures in rows | Rows must serialize to JSON | Use named actions (`defineAction`) with JSON payloads |
 | Persistent module state | Fresh QuickJS engine per call | Use `ctx.state`, `cursor`, or `storage` |
-| Complex nested schemas | Payloads are capped at 4 KiB JSON | Use flat `string`, `number`, and `boolean` fields, or encode structured data as a JSON string |
+| Complex nested schemas | A 4 KiB payload cannot afford a validator library; payloads are capped at 4 KiB JSON | Use flat `string`, `number`, and `boolean` fields, or encode structured data as a JSON string |
 
 ## Escape hatches
 
 You can drop down to the raw Dupin SDK at any time through two escape hatches:
 
-- **`sdk`:** The `host` module (`import * as host from 'dupin'`) passed to `createAdapter`. Every handler receives it, giving direct access to `sdk.storage`, `sdk.http`, `sdk.exec`, `sdk.clipboard`, `sdk.items.invalidate()`, `sdk.DupinError`, and all other Dupin host services. Accessing a property on `sdk` when `{ host }` was not passed throws `UNSUPPORTED_API`. In unit tests, `createTestClient` provides a mock host automatically.
+- **`sdk`:** The `host` module (`import * as host from 'dupin'`) passed to `createAdapter`. Every handler receives it, giving direct access to `sdk.storage`, `sdk.http`, `sdk.exec`, `sdk.clipboard`, `sdk.items.invalidate()`, `sdk.DupinError`, and all other Dupin host services. Accessing a property on `sdk` when `{ host }` was not passed throws `UNSUPPORTED_API` with a hint. In unit tests, `createTestClient` provides a mock host automatically, so the same handlers run unchanged.
 - **`native`:** Merges raw Dupin exports over framework-generated ones:
 
 ```ts
@@ -242,7 +242,7 @@ For `actions` and `views`, `native` entries are spread after generated ones, so 
 | Preferences | At most 16; `checkbox`, `select`, and `number` only |
 | Catalog | At most 10,000 items |
 
-## Common pitfalls
+## Gotchas
 
 - Do not store state in module-level variables; it is lost between calls.
 - Do not put secrets, large blobs, or full datasets into action `data`; pass an ID and reload from `storage`.

@@ -6,7 +6,7 @@
 
 `@dupin/framework` targets Dupin's documented extension SDK (`apiVersion: 5`). SDK type definitions are vendored in `vendor/dupin.d.ts` and refreshed via `bun run sync-sdk`. Dupin runs extensions on macOS only, while unit tests, type checks, and builds run on any OS with Bun.
 
-## Intentionally unsupported features
+## Not supported by Dupin (so not exposed)
 
 Because `@dupin/framework` compiles directly to Dupin's QuickJS runtime, features unavailable in Dupin are not exposed:
 

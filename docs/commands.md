@@ -130,7 +130,7 @@ Type coercion rules:
 
 | Syntax | Behavior |
 | --- | --- |
-| `--name value` | Long option consuming the next token as its value. |
+| `--name value` | Long option consuming the next token as its value, whatever it looks like. |
 | `--name=value` | Inline value (everything after the first `=`, so `--q=a=b` yields `a=b`). |
 | `-l value`, `-l=value` | Short alias declared via `short`. |
 | `--fast` | Boolean option without an inline value sets `true` and does not consume the next token. |
@@ -140,7 +140,7 @@ Type coercion rules:
 
 Parsing rules:
 
-- A token is treated as an option only if it starts with `-` or `--` followed by a character that is not a digit, whitespace, or `-`. Negative numbers (`-5`, `-1.5`) and bare `-` are treated as plain values.
+- A token is treated as an option only if it starts with `-` or `--` followed by a character that is not a digit, whitespace, or `-`. Negative numbers (`-5`, `-1.5`) and bare `-` are treated as plain values, so `--n -5` and `--n=-5` both work.
 - Short options are single characters only. Combined flags (`-fx`) and attached values (`-lfr`) are not supported and report `unknown option`.
 - There is no `--no-flag` negation syntax; use `--flag=false`.
 - `--fast false` sets `fast` to `true` and treats `false` as a positional word.
@@ -148,7 +148,7 @@ Parsing rules:
 - Options and positional arguments can be freely interleaved (`Hello -l fr World` yields `text = "Hello World"`).
 - Positional arguments are filled in declaration order. A non-`rest` positional consumes one word; a `rest` positional joins all remaining positional words with single spaces, then coerces and validates once. Extra positional words report `unexpected argument "<word>"`.
 
-## Query routing
+## How the adapter routes a query
 
 For each query, the adapter tokenizes the raw input and routes it through the command tree:
 
@@ -156,16 +156,17 @@ For each query, the adapter tokenizes the raw input and routes it through the co
 | --- | --- | --- |
 | Empty or whitespace-only | `` | One row per top-level command (`title` = name, `subtitle` = description). In hybrid mode, rows from `search` follow. |
 | Last word is a prefix of a command name (no trailing space) | `tr` | Matching commands as rows, prefixed with parent path for nested commands (`memo add`). In hybrid mode, `search` is not called. |
-| First word matches no command and no prefix | `nothing here` | Hybrid mode: calls `search` with the full query. Command-only mode: renders a `COMMAND_NOT_FOUND` row (`Unknown command "nothing"`) followed by the command list. |
+| First word matches no command and no prefix | `nothing here` | Hybrid mode: calls `search` with the full query. Command-only mode: renders a `COMMAND_NOT_FOUND` row (`Unknown command "nothing"`, hint `try one of the commands below`) followed by the command list. |
 | Exact command match | `translate Hi` | Remaining tokens are parsed against the command's `args` (see below). |
 
 Routing nuances:
 
 - An exact command match always resolves to that command, even without a trailing space (`memo` runs `memo`; `tr` is a partial match for `translate`).
 - Partial prefix matching only applies while typing the last token with no trailing space. `memo a` suggests `memo add`; `memo a ` (with a trailing space) routes to `memo` with `a` as an argument.
-- In hybrid mode, partial command matches take priority over free-text `search`. Choose command names that do not collide with common free-text prefixes.
+- A command with subcommands can also be matched by a prefix of one of its subcommands: if `memo` has a subcommand `add`, then `memo a` offers `memo add` instead of treating `a` as free text for `memo`.
+- In hybrid mode, partial command matches take priority over free-text `search`: typing `tr` shows `translate`, not free-text results for "tr". Choose command names that do not collide with common free-text prefixes.
 
-### Command execution outcomes
+### What a found command produces
 
 Once a command is matched, the remaining tokens are passed to `parseArgs` (see [ParseResult](#parseresult)):
 
@@ -213,7 +214,7 @@ export default defineExtension({ name: 'memo', commands: [memo] })
 | `memo add` | Default hint row `memo add <text>` (or `add.suggest`) |
 | `memo zzz` | Error row: `unexpected argument "zzz"` |
 
-## Tokenizer
+## The tokenizer
 
 `tokenize(input)` splits a query string into tokens and never throws:
 
@@ -229,7 +230,9 @@ Rules:
 - `"..."` and `'...'` group words and are stripped from `value`. Quotes can appear mid-word (`ab"c d"e` produces `abc de`), and `""` produces an empty quoted token.
 - Backslash escapes the next character outside quotes (`a\ b` -> `a b`) and inside double quotes (`"say \"hi\""`). Inside single quotes, backslashes are literal. A trailing lone backslash is kept as-is.
 - `--` has no special meaning to `tokenize`; `parseArgs` handles it.
-- Unclosed quotes do not fail: the text so far becomes the final token with `unclosedQuote: true` and `trailingSpace: false`.
+- Unicode is left untouched: `こんにちは 世界` gives two tokens.
+- Unclosed quotes do not fail: the text so far becomes the final token with `unclosedQuote: true` and `trailingSpace: false`. The adapter treats this as unfinished typing. `parseArgs` ignores `unclosedQuote`, so you only see the effect through `trailingSpace`.
+- A query ending in whitespace has `trailingSpace = true`, so `a\ ` (an escaped space at the end) also reports `true`. This is a harmless edge case.
 
 ```ts
 import { tokenize } from '@dupin/framework'
@@ -260,15 +263,15 @@ interface ValidationError {
 - **`valid`:** All required arguments are present, with defaults filled in for omitted optional arguments.
 - **`incomplete`:** Input is unfinished rather than erroneous. Returned when:
   1. A required argument has no value and no default.
-  2. The last token is an option waiting for its value (`--lang`).
-  3. The last token is a prefix of a declared long option with no trailing space (`--la` for `lang`). Adding a trailing space or another word turns it into `unknown option`.
-- **`invalid`:** One or more errors were collected (`code` is always `'INVALID_ARGUMENT'`). `invalid` takes precedence over `incomplete`.
+  2. The last token is an option waiting for its value (`--lang`); the option's name is listed in `missing`.
+  3. The last token is a prefix of a declared long option with no trailing space (`--la` for `lang`). The prefix is not resolved; adding a trailing space or another word turns it into `unknown option`.
+- **`invalid`:** One or more errors were collected, not thrown (`code` is always `'INVALID_ARGUMENT'`). `invalid` takes precedence over `incomplete`. The possible messages are `"x" must be a number`, `"x" must be true or false`, your `validate` message, `unknown option "--nope"`, and `unexpected argument "x"`.
 
-Defaults are applied only when there are no errors. `validate` is skipped for bare boolean flags (`--fast`), since they assign `true` directly, but runs for explicit values (`--fast=yes`).
+Defaults are applied only when there are no errors. The `trailingSpace` flag matters only for the "still typing an option name" decision; it defaults to `true`, meaning "finished". `validate` is skipped for bare boolean flags (`--fast`), since they assign `true` directly, but runs for explicit values (`--fast=yes`).
 
-## Standalone parsing and routing
+## Parsing and routing outside the adapter
 
-`tokenize`, `parseArgs`, and `route` (along with their types `Token`, `Tokenized`, `Route`, `ArgSchema`, `ArgSpec`, `ParseResult`, and `ValidationError`) are exported from `@dupin/framework` for standalone use or unit testing:
+`tokenize`, `parseArgs`, and `route` (along with their types `Token`, `Tokenized`, `Route`, `ArgSchema`, `ArgSpec`, `ParseResult`, and `ValidationError`) are exported from `@dupin/framework` for your own parsing (for example inside an action), for tools that need the same routing as the adapter, or for unit testing:
 
 ```ts
 import { parseArgs, tokenize } from '@dupin/framework'
@@ -294,7 +297,7 @@ parse('x --n abc')                   // { status: 'invalid', errors: [{ arg: 'n'
 
 ## Definition-time validation
 
-`defineCommand` throws `FrameworkError('INVALID_ARGUMENT')` at module load time for invalid definitions:
+`defineCommand` throws `FrameworkError('INVALID_ARGUMENT')` at module load time for invalid definitions, so mistakes fail fast in `dupin-fw build` and in tests:
 
 | Violation | Error message |
 | --- | --- |
@@ -312,21 +315,32 @@ Dupin invokes `search` with an empty query only when `"emptyQuery": true` is set
 { "dupin": { "keyword": "tr", "title": "Translator", "emptyQuery": true } }
 ```
 
-`manifestFromExtension` sets `emptyQuery: true` automatically when commands are present (unless overridden), and `validateManifest` emits an `empty-query` warning if it is missing.
+`manifestFromExtension` sets `emptyQuery: true` automatically when commands are present (unless overridden), and `validateManifest` emits an `empty-query` warning if it is missing. The `dupin-fw` CLI does not edit a hand-written `package.json`.
 
-## Error handling
+## Errors and how they surface
 
 | Source | Behavior |
 | --- | --- |
 | Argument parse errors | Rendered as error rows; no exception is thrown. |
 | Unknown command (command-only mode) | One `COMMAND_NOT_FOUND` row followed by the command list. |
-| `FrameworkError` thrown in `search` or `suggest` | Rendered as one error row (title clipped to 500 UTF-8 bytes, subtitle from `hint`). |
-| Any other error (including `RangeError` from `row()`) | Propagates to Dupin. |
+| `FrameworkError` thrown in `search` or `suggest` | Rendered as one error row (title clipped to 500 UTF-8 bytes with whitespace collapsed, subtitle from `hint` when present). |
+| Any other error (including `RangeError` from `row()` for oversized fields) | Propagates to Dupin. |
 | Accessing `sdk` without `{ host }` | Rendered as an `UNSUPPORTED_API` row. |
+
+`MISSING_ARGUMENT` is raised by `defineView`, `defineAction`, and form payload checks, never by command parsing.
+
+## Dupin runtime constraints
+
+The general limits are in the [constraints table](concepts.md#dupin-runtime-constraints-at-a-glance). The ones that matter most for commands:
+
+- `search` has a 2-second budget, and handlers run on every keystroke, so they must only read. Slow network calls in `search` risk being cut off; prefer `suggest` for guidance, keep valid-input handlers fast, and do writes in actions.
+- Each call runs in a fresh engine, so module-level variables do not persist; keep state in `storage` or preferences.
+- QuickJS has no `TextEncoder`, timers, `console`, or `Intl`; do not use them in handlers or in `validate`.
+- At most 50 rows and 256 KiB in total; titles are one line of at most 512 bytes. `row()` throws a `RangeError` on violations.
 
 ## Testing commands
 
-Test command routing, suggestions, and validation through `createTestClient`:
+`createTestClient` runs the real adapter against a mock host. `client.search(q)` returns rows with sections flattened, and `client.searchRaw(q)` returns the answer as is. This is condensed from `examples/translator/tests/extension.test.ts`:
 
 ```ts
 import { expect, test } from 'bun:test'
@@ -348,13 +362,16 @@ test('handles valid, incomplete, and invalid input', async () => {
 })
 ```
 
-Check `client.host.requests` to verify that incomplete and invalid queries do not trigger network or `exec` calls. Note that `createTestClient` does not read `package.json`, so `client.search('')` returns the command list regardless of `emptyQuery`.
+Pass `preferences` to `createTestClient` to test preference-dependent behavior. For finer-grained tests, call `tokenize` and `parseArgs` directly (see `tests/unit/command.test.ts`). Check `client.host.requests` to verify that incomplete and invalid queries do not trigger network or `exec` calls. Note that `createTestClient` does not read `package.json`, so `client.search('')` returns the command list regardless of `emptyQuery`.
 
-## Constraints and pitfalls
+## Gotchas
 
+- **Handler roles:** `search` is the "valid" handler and `suggest` is the "unfinished" handler; `suggest` has no `values`.
 - **2-second search budget:** `search` runs on every keystroke and must stay read-only and fast. Use `suggest` for guidance and avoid network calls on incomplete input. See [Concepts](concepts.md#dupin-runtime-constraints-at-a-glance) for general QuickJS constraints.
 - **Raw `prefs`:** Command handlers receive raw `prefs`; call `preferences.parse(prefs)`.
 - **Boolean flags:** `--flag false` sets `flag` to `true` and treats `false` as a positional argument; use `--flag=false`.
+- **Negative numbers and quoting:** Negative numbers work (`-5`), quoted words are never options, and after `--` nothing is.
+- **`description`:** An argument's `description` is used only by `generateDocs`; it is not shown in Dupin rows.
 - **Standalone `parseArgs`:** Add `as const` to schemas passed directly to `parseArgs` so literal types are preserved (`defineCommand` handles this automatically).
 - **Required with default:** An argument with both `required: true` and `default` is never reported as missing.
 - **Hybrid prefix collisions:** In hybrid mode, a partial command name suppresses fallback `search` results.
