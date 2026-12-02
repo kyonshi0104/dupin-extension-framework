@@ -69,3 +69,19 @@ test('parsing a simple query is fast (p95 under 1ms)', () => {
   samples.sort((a, b) => a - b)
   expect(samples[Math.floor(samples.length * 0.95)]!).toBeLessThan(1)
 })
+
+test('docs are generated from the definition', async () => {
+  const { generateDocs } = await import('../../src/manifest/index.ts')
+  const { defineCommand } = await import('../../src/index.ts')
+  const md = generateDocs(
+    defineExtension({
+      name: 'demo',
+      preferences: definePreferences({ loud: { title: 'Loud', type: 'checkbox', default: false } }),
+      commands: [defineCommand({ name: 'say', description: 'Say it', args: { text: { type: 'string', positional: true, required: true, rest: true } } })],
+    }),
+    'Demo',
+  )
+  expect(md).toContain('### `say`')
+  expect(md).toContain('| `text` (positional rest) | string | yes |')
+  expect(md).toContain('| `loud` | Loud | checkbox | `false` |')
+})

@@ -1,6 +1,6 @@
 {
   "name": "@dupin/framework",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Declarative, type-safe framework for Dupin extensions",
   "type": "module",
   "license": "MIT",

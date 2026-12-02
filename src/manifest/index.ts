@@ -1,4 +1,5 @@
 import type { Manifest } from 'dupin'
+import type { ArgSchema } from '../command/parser.ts'
 import type { ExtensionDefinition } from '../core/extension.ts'
 
 export interface Diagnostic {
@@ -144,4 +145,46 @@ export function manifestFromExtension(ext: ExtensionDefinition<any, any, any>, i
     ...(ext.preferences && { preferences: ext.preferences.declarations }),
     ...(Object.keys(capabilities).length && { capabilities }),
   }
+}
+
+const cell = (text: string | undefined) => (text ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ')
+
+/** Markdown reference for an extension's commands, actions, views and preferences, from its definition. */
+export function generateDocs(ext: ExtensionDefinition<any, any, any>, title = ext.name): string {
+  const lines = [`# ${title}`, '']
+  const commands = (list: NonNullable<ExtensionDefinition['commands']>, path: string[] = []): void => {
+    for (const c of list) {
+      const full = [...path, c.name]
+      lines.push(`### \`${full.join(' ')}\``, '', c.description ?? '', '')
+      const args = Object.entries(c.args as ArgSchema)
+      if (args.length) {
+        lines.push('| Argument | Type | Required | Default | Description |', '| --- | --- | --- | --- | --- |')
+        for (const [name, a] of args) {
+          const flags = [a.positional ? 'positional' : `--${name}`, a.short ? `-${a.short}` : '', a.rest ? 'rest' : ''].filter(Boolean).join(' ')
+          lines.push(`| \`${name}\` (${flags}) | ${a.type} | ${a.required ? 'yes' : 'no'} | ${a.default === undefined ? '' : `\`${String(a.default)}\``} | ${cell(a.description)} |`)
+        }
+        lines.push('')
+      }
+      commands(c.commands ?? [], full)
+    }
+  }
+  if (ext.commands?.length) {
+    lines.push('## Commands', '')
+    commands(ext.commands)
+  }
+  if (ext.actions?.length) {
+    lines.push('## Actions', '', ...ext.actions.map((a) => `- \`${a.name}\` — ${a.title}`), '')
+  }
+  if (ext.forms?.length || ext.views?.length) {
+    lines.push('## Pages', '', ...[...(ext.views ?? []), ...(ext.forms ?? [])].map((v) => `- \`${v.name}\``), '')
+  }
+  if (ext.preferences) {
+    lines.push('## Preferences', '', '| Key | Title | Type | Default |', '| --- | --- | --- | --- |')
+    for (const [key, p] of Object.entries(ext.preferences.declarations)) {
+      const spec = p as { title: string; type: string; default: unknown }
+      lines.push(`| \`${key}\` | ${cell(spec.title)} | ${spec.type} | \`${String(spec.default)}\` |`)
+    }
+    lines.push('')
+  }
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n'
 }

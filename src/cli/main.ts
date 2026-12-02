@@ -3,7 +3,7 @@ import { existsSync, watch } from 'node:fs'
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 import { buildExtension } from '../build/index.ts'
-import { validateManifest, type Diagnostic } from '../manifest/index.ts'
+import { generateDocs, validateManifest, type Diagnostic } from '../manifest/index.ts'
 
 const HELP = `dupin-fw <command> [dir]
 
@@ -13,6 +13,7 @@ const HELP = `dupin-fw <command> [dir]
   dev    [dir]   rebuild on every change under src/
   types  [dir]   refresh dupin.d.ts
   test   [dir]   run bun test in the package
+  docs   [dir]   print Markdown reference generated from src/extension.ts
 `
 
 const vendorTypes = join(import.meta.dir, '../../vendor/dupin.d.ts')
@@ -149,6 +150,11 @@ export async function main(argv: string[]): Promise<number> {
       await copyFile(vendorTypes, join(dir, 'dupin.d.ts'))
       console.log('updated dupin.d.ts')
       return 0
+    case 'docs': {
+      const mod = (await import(join(dir, 'src/extension.ts'))) as { default: Parameters<typeof generateDocs>[0] }
+      console.log(generateDocs(mod.default))
+      return 0
+    }
     case 'test': {
       const proc = Bun.spawn(['bun', 'test'], { cwd: dir, stdio: ['inherit', 'inherit', 'inherit'] })
       return proc.exited
