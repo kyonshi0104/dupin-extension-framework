@@ -18,7 +18,10 @@
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit",
-    "sync-sdk": "bun scripts/sync-sdk.ts"
+    "sync-sdk": "bun scripts/sync-sdk.ts",
+    "build:examples": "for d in examples/*/; do bun src/cli/main.ts build $d; done",
+    "check:examples": "for d in examples/*/; do bun src/cli/main.ts check $d; done",
+    "test:contract": "bun test tests/contract"
   },
   "devDependencies": {
     "@types/bun": "latest",

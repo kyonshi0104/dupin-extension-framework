@@ -1,0 +1,66 @@
+# @dupin/framework
+
+A declarative, type-safe framework for [Dupin](https://dupin.app) extensions. It sits on top of the
+existing extension SDK (apiVersion 5) and compiles to the plain `search` / `actions` / `views` / `items`
+exports Dupin loads. Nothing in Dupin Core changes, and you can drop back to the raw SDK at any point
+(`sdk`, `native`).
+
+```ts
+// src/extension.ts
+import { defineExtension, row } from '@dupin/framework'
+
+export default defineExtension({
+  name: 'word-count',
+  search({ query }) {
+    const count = query ? query.split(/\s+/u).length : 0
+    return [row({ title: `${count} words`, text: String(count) })]
+  },
+})
+```
+
+```ts
+// src/main.ts — the only file that touches the `dupin` module
+import * as host from 'dupin'
+import { createAdapter } from '@dupin/framework'
+import extension from './extension.ts'
+
+const adapter = createAdapter(extension, { host })
+export const search = adapter.search
+```
+
+## Quick start
+
+```sh
+bunx dupin-fw create my-extension
+cd my-extension && bun install
+bun test            # no Dupin needed
+bun run check       # bundle + validate package.json
+```
+
+`dupin-fw` commands: `create`, `build`, `check`, `dev`, `types`, `test`. The bundle is one ESM file
+(`dist/main.js`) — commit it, Dupin installs from Git without building.
+
+## What you get
+
+| Piece | API |
+| --- | --- |
+| Definition | `defineExtension`, `createAdapter` |
+| Rows & effects | `row`, `section`, `action.copy/paste/open/reveal`, `toast`, `hide`, `pop` |
+| Typed actions | `defineAction` → `action.with(payload)`; payloads are validated at runtime |
+| Commands | `defineCommand` — positionals, `--long`/`-s`, rest args, subcommands, `suggest` for unfinished input |
+| Views & forms | `defineView` (`push`/`effect`), `defineForm` (typed values, `fieldErrors`) |
+| State | `definePreferences`, `defineStorage<T>()`, `defineCatalog` |
+| Composition | `defineMiddleware`, `definePlugin` (typed context) |
+| Tooling | `@dupin/framework/testing`, `/build`, `/manifest` |
+
+See [docs/api.md](docs/api.md), [docs/testing.md](docs/testing.md), [docs/migration.md](docs/migration.md),
+[docs/compatibility.md](docs/compatibility.md) and [docs/design.md](docs/design.md). Working references
+live in [`examples/`](examples): `word-count`, `qr`, `translator`, `memo`, `proc`.
+
+## Development
+
+```sh
+bun install
+bun run typecheck && bun test
+bun run test:contract   # builds the examples and runs them through the real `dupin ext check/test`
+```
